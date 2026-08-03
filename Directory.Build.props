@@ -1,0 +1,12 @@
+<Project>
+
+	<!-- リポジトリ配下の全プロジェクト(External 配下に内包した共通ライブラリを含む)へ共通で効かせる設定。 -->
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<!--
+			Release ではデバッグ情報を生成しない。.pdb と、アセンブリのデバッグディレクトリ(RSDS レコード)に埋まるビルド環境の絶対パスを配布物へ持ち込まないため。副作用として Release ではスタックトレースに行番号が出なくなる。
+			ビルドの構成ではなくプロジェクトファイル側で宣言することで、MSBuild の増分ビルドがこの設定の変更に追随する。
+		-->
+		<DebugType>none</DebugType>
+	</PropertyGroup>
+
+</Project>

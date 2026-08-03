@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+	x:Class="Gitplorer_App.Controls.FileThumbnail"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	Width="96"
+	Height="96"
+	mc:Ignorable="d">
+
+	<Grid>
+		<!-- シェルの縮小画像が届くまでの置き石。引けなかった項目ではこのまま残る。 -->
+		<FontIcon
+			x:Name="FallbackIcon"
+			FontSize="48"
+			Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+			Glyph="&#xE8A5;" />
+
+		<!-- シェルから引いた縮小画像(作れない種類では関連付けアイコン)。届いた時点で置き石と入れ替わる。縦横比は取得時に保たれているため、ここでは枠に収める縮尺合わせだけを行う。枠より小さい画素寸法で届いたものは、拡大でぼやけないようコードビハインドが原寸の Width/Height を明示する。 -->
+		<Image
+			x:Name="ThumbnailImage"
+			Stretch="Uniform"
+			Visibility="Collapsed" />
+	</Grid>
+</UserControl>

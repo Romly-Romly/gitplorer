@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+	<xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+		<xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+		<xsd:element name="root" msdata:IsDataSet="true">
+			<xsd:complexType>
+				<xsd:choice maxOccurs="unbounded">
+					<xsd:element name="metadata">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" />
+							</xsd:sequence>
+							<xsd:attribute name="name" use="required" type="xsd:string" />
+							<xsd:attribute name="type" type="xsd:string" />
+							<xsd:attribute name="mimetype" type="xsd:string" />
+							<xsd:attribute ref="xml:space" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="assembly">
+						<xsd:complexType>
+							<xsd:attribute name="alias" type="xsd:string" />
+							<xsd:attribute name="name" type="xsd:string" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="data">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+								<xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+							</xsd:sequence>
+							<xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+							<xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+							<xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+							<xsd:attribute ref="xml:space" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="resheader">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+							</xsd:sequence>
+							<xsd:attribute name="name" type="xsd:string" use="required" />
+						</xsd:complexType>
+					</xsd:element>
+				</xsd:choice>
+			</xsd:complexType>
+		</xsd:element>
+	</xsd:schema>
+	<resheader name="resmimetype">
+		<value>text/microsoft-resx</value>
+	</resheader>
+	<resheader name="version">
+		<value>2.0</value>
+	</resheader>
+	<resheader name="reader">
+		<value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<resheader name="writer">
+		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+
+	<!-- ステータスバー: ファイル一覧の案内と操作結果 -->
+	<data name="StatusSelectFolderForLog" xml:space="preserve">
+		<value>フォルダーを選択すると、ここにコミットログが表示されます。</value>
+	</data>
+	<data name="StatusSelectFolderForCounts" xml:space="preserve">
+		<value>フォルダーを選択すると、ここに項目数が表示されます。</value>
+	</data>
+	<data name="StatusFolderFileCounts" xml:space="preserve">
+		<value>{0}個のフォルダー / {1}個のファイル</value>
+	</data>
+	<data name="StatusSelectedItemCount" xml:space="preserve">
+		<value>{0}個の項目を選択</value>
+	</data>
+	<data name="StatusCreateFolderFailed" xml:space="preserve">
+		<value>{0} に新しいフォルダーを作成できませんでした。</value>
+	</data>
+	<data name="StatusRenameFailed" xml:space="preserve">
+		<value>「{0}」への名前の変更に失敗しました。</value>
+	</data>
+	<data name="StatusDeleteCancelled" xml:space="preserve">
+		<value>「{0}」は削除されませんでした。</value>
+	</data>
+	<data name="StatusDeleteCancelledMultiple" xml:space="preserve">
+		<value>{0}個の項目は削除されませんでした。</value>
+	</data>
+	<data name="StatusItemsCut" xml:space="preserve">
+		<value>{0}個の項目を切り取りました。</value>
+	</data>
+	<data name="StatusItemsCopied" xml:space="preserve">
+		<value>{0}個の項目をコピーしました。</value>
+	</data>
+	<data name="StatusPathNotFound" xml:space="preserve">
+		<value>{0} というパスは見つかりません。</value>
+	</data>
+	<data name="NewFolderName" xml:space="preserve">
+		<value>新しいフォルダー</value>
+	</data>
+	<data name="StatusRestoreCancelled" xml:space="preserve">
+		<value>「{0}」は元に戻されませんでした。</value>
+	</data>
+	<data name="StatusRestoreCancelledMultiple" xml:space="preserve">
+		<value>{0}個の項目は元に戻されませんでした。</value>
+	</data>
+
+	<!-- ステータスバー: ごみ箱 -->
+	<data name="StatusLoadingRecycleBin" xml:space="preserve">
+		<value>ごみ箱の中身を読み込んでいます…</value>
+	</data>
+	<data name="StatusRecycleBinEmpty" xml:space="preserve">
+		<value>ごみ箱は空です。</value>
+	</data>
+	<data name="StatusRecycleBinItemCount" xml:space="preserve">
+		<value>ごみ箱に{0}個の項目があります。</value>
+	</data>
+
+	<!-- ステータスバー: コミットログの読み込みと現在地の要約 -->
+	<data name="StatusLoadingCommitLog" xml:space="preserve">
+		<value>コミットログを読み込んでいます…</value>
+	</data>
+	<data name="StatusRepoLoadFailed" xml:space="preserve">
+		<value>{0} のリポジトリを読み込めませんでした。変化があれば読み直します。</value>
+	</data>
+	<data name="StatusRepoNoCommits" xml:space="preserve">
+		<value>リポジトリ: {0} (まだコミットがありません)</value>
+	</data>
+	<data name="StatusRepoLatestShown" xml:space="preserve">
+		<value>リポジトリ: {0} (最新 {1} 件を表示)</value>
+	</data>
+	<data name="StatusRepoCommitCount" xml:space="preserve">
+		<value>リポジトリ: {0} ({1} 件)</value>
+	</data>
+	<data name="StatusInsideRepoNotRoot" xml:space="preserve">
+		<value>{0} は {1} リポジトリの中にありますが、その根ではないためコミットログは表示しません。</value>
+	</data>
+	<data name="StatusNotARepo" xml:space="preserve">
+		<value>{0} は git リポジトリではありません。</value>
+	</data>
+
+	<!-- コミットログ末尾の行 -->
+	<data name="FooterNoEarlierCommits" xml:space="preserve">
+		<value>これより前のコミットはありません</value>
+	</data>
+	<data name="FooterInsideRepoNotRoot" xml:space="preserve">
+		<value>{0} リポジトリの中にありますが、その根ではないためコミットログはありません</value>
+	</data>
+	<data name="FooterNotARepo" xml:space="preserve">
+		<value>このフォルダーは git リポジトリではありません</value>
+	</data>
+
+	<!-- コミットへのジャンプ -->
+	<data name="StatusCommitNotReachable" xml:space="preserve">
+		<value>このコミットはブランチから辿れないため、コミットログに表示できません。</value>
+	</data>
+	<data name="StatusSearchingCommit" xml:space="preserve">
+		<value>コミットを探しています…</value>
+	</data>
+	<data name="StatusCommitNotInRecent" xml:space="preserve">
+		<value>このコミットは最新 {0:N0} 件までに見つからないため、移動できません。</value>
+	</data>
+	<data name="StatusJumpToCommitFailed" xml:space="preserve">
+		<value>コミットへ移動できませんでした。</value>
+	</data>
+
+	<!-- コミットログの期間グループの見出し -->
+	<data name="DateGroupLast3Hours" xml:space="preserve">
+		<value>3時間以内</value>
+	</data>
+	<data name="DateGroupLast24Hours" xml:space="preserve">
+		<value>24時間以内</value>
+	</data>
+	<data name="DateGroupLast3Days" xml:space="preserve">
+		<value>3日以内</value>
+	</data>
+	<data name="DateGroupLastWeek" xml:space="preserve">
+		<value>1週間以内</value>
+	</data>
+	<data name="DateGroupLast2Weeks" xml:space="preserve">
+		<value>2週間以内</value>
+	</data>
+	<data name="DateGroupLastMonth" xml:space="preserve">
+		<value>1か月以内</value>
+	</data>
+	<data name="DateGroupLast6Months" xml:space="preserve">
+		<value>半年以内</value>
+	</data>
+	<data name="DateGroupOlder" xml:space="preserve">
+		<value>それ以前</value>
+	</data>
+
+	<!-- グループ見出しの件数と、ブランチ・タグ / 関連リポジトリの見出し -->
+	<data name="CountItems" xml:space="preserve">
+		<value>{0} 件</value>
+	</data>
+	<data name="RefGroupBranches" xml:space="preserve">
+		<value>ブランチ</value>
+	</data>
+	<data name="RefGroupRemotes" xml:space="preserve">
+		<value>リモート</value>
+	</data>
+	<data name="RefGroupTags" xml:space="preserve">
+		<value>タグ</value>
+	</data>
+	<data name="RelatedGroupSubmodules" xml:space="preserve">
+		<value>サブモジュール</value>
+	</data>
+	<data name="RelatedGroupRemotes" xml:space="preserve">
+		<value>リモート</value>
+	</data>
+
+	<!-- サブモジュール・リモートの補足 -->
+	<data name="SubmoduleCheckedOut" xml:space="preserve">
+		<value>チェックアウト: {0}</value>
+	</data>
+	<data name="SubmoduleNotCheckedOut" xml:space="preserve">
+		<value>未取得</value>
+	</data>
+	<data name="SubmoduleNotCheckedOutEmptyFolder" xml:space="preserve">
+		<value>未取得 (フォルダーは空です)</value>
+	</data>
+	<data name="RemoteOpenInBrowser" xml:space="preserve">
+		<value>選ぶとブラウザーで開きます</value>
+	</data>
+	<data name="RemoteUrlNotBrowsable" xml:space="preserve">
+		<value>ブラウザーで開ける形式の URL ではありません</value>
+	</data>
+	<data name="SubmoduleBanner" xml:space="preserve">
+		<value>{0} のサブモジュール</value>
+	</data>
+	<data name="SubmoduleBannerTooltip" xml:space="preserve">
+		<value>親リポジトリ: {0}
+親リポジトリ内のパス: {1}</value>
+	</data>
+
+	<!-- 作業ツリーの変更とステージ操作 -->
+	<data name="DiffGroupUnstaged" xml:space="preserve">
+		<value>未ステージ</value>
+	</data>
+	<data name="DiffGroupStaged" xml:space="preserve">
+		<value>ステージ済み</value>
+	</data>
+	<data name="StageSelected" xml:space="preserve">
+		<value>{0} 件をステージ</value>
+	</data>
+	<data name="UnstageSelected" xml:space="preserve">
+		<value>{0} 件をステージ解除</value>
+	</data>
+	<data name="StageAll" xml:space="preserve">
+		<value>すべてステージ</value>
+	</data>
+	<data name="UnstageAll" xml:space="preserve">
+		<value>すべてステージ解除</value>
+	</data>
+	<data name="StatusStageFailed" xml:space="preserve">
+		<value>ステージに失敗しました。</value>
+	</data>
+	<data name="StatusUnstageFailed" xml:space="preserve">
+		<value>ステージ解除に失敗しました。</value>
+	</data>
+	<data name="WipModified" xml:space="preserve">
+		<value>変更{0}</value>
+	</data>
+	<data name="WipAdded" xml:space="preserve">
+		<value>追加{0}</value>
+	</data>
+	<data name="WipDeleted" xml:space="preserve">
+		<value>削除{0}</value>
+	</data>
+
+	<!-- コミット操作 -->
+	<data name="StatusCommitDone" xml:space="preserve">
+		<value>コミットしました。</value>
+	</data>
+	<data name="StatusAmendDone" xml:space="preserve">
+		<value>直前のコミットを修正しました。</value>
+	</data>
+	<data name="StatusCommitIdentityMissing" xml:space="preserve">
+		<value>コミットする人が未設定です。git config で user.name と user.email を設定してください。</value>
+	</data>
+	<data name="StatusNothingStaged" xml:space="preserve">
+		<value>ステージされた変更が無いためコミットできません。</value>
+	</data>
+	<data name="StatusCommitFailed" xml:space="preserve">
+		<value>コミットに失敗しました。</value>
+	</data>
+	<data name="CommitIdentityAuthor" xml:space="preserve">
+		<value>作者: {0}</value>
+	</data>
+	<data name="CommitIdentityAmend" xml:space="preserve">
+		<value>作者: {0} (元コミットのまま) / コミッター: {1}</value>
+	</data>
+
+	<!-- 上流の取り込み -->
+	<data name="UpstreamTooltip" xml:space="preserve">
+		<value>{0} との比較: {1} コミット進み、{2} コミット遅れ</value>
+	</data>
+	<data name="MergeUpstreamTooltip" xml:space="preserve">
+		<value>{0} を現在のブランチへ取り込む ({1} コミット遅れ)</value>
+	</data>
+	<data name="StatusUpstreamFastForwarded" xml:space="preserve">
+		<value>{0} までファストフォワードしました。</value>
+	</data>
+	<data name="StatusUpstreamMerged" xml:space="preserve">
+		<value>{0} を取り込みました。</value>
+	</data>
+	<data name="StatusUpstreamUpToDate" xml:space="preserve">
+		<value>{0} との間に取り込むものはありません。</value>
+	</data>
+	<data name="StatusUpstreamWouldConflict" xml:space="preserve">
+		<value>{0} の取り込みは衝突するため中止しました。リポジトリには触れていません。マージは他のツールで行ってください。</value>
+	</data>
+	<data name="StatusUpstreamLocalChangesBlocked" xml:space="preserve">
+		<value>未コミットの変更に重なるため中止しました。先にコミットするか退避してください。</value>
+	</data>
+	<data name="StatusUpstreamConflicted" xml:space="preserve">
+		<value>取り込みが衝突し、リポジトリはマージ途中の状態です。他のツールで解決するか中止してください。</value>
+	</data>
+	<data name="StatusUpstreamFailed" xml:space="preserve">
+		<value>上流ブランチの取り込みに失敗しました。</value>
+	</data>
+
+	<!-- タグ操作 -->
+	<data name="TagAlreadyExists" xml:space="preserve">
+		<value>タグ {0} は既にあります。</value>
+	</data>
+	<data name="TagInvalidName" xml:space="preserve">
+		<value>{0} はタグ名として使えません。</value>
+	</data>
+	<data name="TagIdentityMissing" xml:space="preserve">
+		<value>タグを貼る人が未設定です。git config で user.name と user.email を設定してください。</value>
+	</data>
+	<data name="TagCreateFailed" xml:space="preserve">
+		<value>タグ {0} を付けられませんでした。</value>
+	</data>
+	<data name="StatusTagCreated" xml:space="preserve">
+		<value>タグ {0} を付けました。</value>
+	</data>
+	<data name="StatusTagDeleted" xml:space="preserve">
+		<value>タグ {0} を削除しました。</value>
+	</data>
+	<data name="StatusTagNotFound" xml:space="preserve">
+		<value>タグ {0} が見つかりませんでした。</value>
+	</data>
+	<data name="StatusTagDeleteFailed" xml:space="preserve">
+		<value>タグ {0} を削除できませんでした。</value>
+	</data>
+
+	<!-- 差分表示 -->
+	<data name="StatusDiffPrepareFailed" xml:space="preserve">
+		<value>{0} の差分を準備できませんでした。</value>
+	</data>
+	<data name="DiffLabelMissing" xml:space="preserve">
+		<value>{0} (なし)</value>
+	</data>
+	<data name="DiffLabelHead" xml:space="preserve">
+		<value>{0} (HEAD)</value>
+	</data>
+	<data name="DiffLabelIndex" xml:space="preserve">
+		<value>{0} (インデックス)</value>
+	</data>
+	<data name="DiffLabelWorkingTree" xml:space="preserve">
+		<value>{0} (作業ツリー)</value>
+	</data>
+</root>

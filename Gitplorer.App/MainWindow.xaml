@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+	x:Class="Gitplorer_App.MainWindow"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:local="using:Gitplorer_App"
+	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	Title="Gitplorer"
+	mc:Ignorable="d">
+	<Window.SystemBackdrop>
+		<MicaBackdrop />
+	</Window.SystemBackdrop>
+
+	<Grid x:Name="RootGrid">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!-- タイトルバー。設定を開いている間は見出しを「設定」へ差し替え、左に戻るボタンを出す。 -->
+		<TitleBar
+			x:Name="AppTitleBar"
+			Title="Gitplorer"
+			BackRequested="OnTitleBarBackRequested">
+
+			<!-- 見出し左のアプリアイコン。アイコン枠は 16 論理 px のため、修飾子を外した名前で指しておき、実際の一枚(TitleBarIcon.scale-NNN.png)は MRT が表示スケールに応じて選ぶ。 -->
+			<TitleBar.IconSource>
+				<ImageIconSource ImageSource="ms-appx:///Assets/TitleBarIcon.png" />
+			</TitleBar.IconSource>
+		</TitleBar>
+
+		<Frame x:Name="RootFrame" Grid.Row="1" />
+
+		<!-- 設定ページの差し込み先。本体(RootFrame)と同じ行へ常に重ね、当たり判定の有無で本体表示と設定表示を切り替える。中身(SettingsView)は宿主ページ(SettingsHostPage)へ載せて Frame でナビゲートし、EntranceNavigationTransitionInfo(フェードと下からの軽いスライド)で現し、戻る(GoBack)でその逆再生で退ける。退いた先は透明な土台ページ(BackdropPage)で、その間は当たり判定を切って本体へ操作を通す。これらの遷移は OS の「アニメーションを表示する」設定がオフのとき自動で抑制される。 -->
+		<Frame
+			x:Name="SettingsFrame"
+			Grid.Row="1"
+			IsHitTestVisible="False" />
+	</Grid>
+</Window>

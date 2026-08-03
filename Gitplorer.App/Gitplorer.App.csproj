@@ -1,0 +1,99 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>Gitplorer_App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <WindowsPackageType>None</WindowsPackageType>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Platforms>x86;x64;ARM64</Platforms>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- source-gen の COM 相互運用(GeneratedComInterface)と LibraryImport が生成するマーシャリングコードが unsafe を使うため許可する。 -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 既定(フォールバック)の表示言語。非パッケージアプリには Package.appxmanifest の宣言が効かないため、このプロパティで宣言する。OS の表示言語に対応する resw が無いときと、選択した言語に欠けた文字列があるときの最終フォールバックに使う。Strings\en\Resources.resw を必ず完備しておく。 -->
+    <DefaultLanguage>en</DefaultLanguage>
+    <!-- アプリのバージョン。配布用インストーラーを生成する _tools/Publish.ps1 がここを唯一の出所として読み取り、インストーラー名に反映する。 -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- タイトルバーへ表示するアイコン。表示スケール別の実寸を描き分けた PNG を scale-NNN 修飾子付きで並べ、MRT に実行中のスケールへ合う一枚を選ばせる。枚数は _tools/make_icons.py が決めるため、ワイルドカードで拾う。 -->
+    <!-- MRT は PRI の索引からファイルの実体を読むため、publish 出力にも実ファイルが並んでいる必要がある。publish の収集対象は CopyToOutputDirectory の有無で決まるので、これを明示しないと非パッケージ配布でアイコンが解決できず表示されない。 -->
+    <Content Include="Assets\TitleBarIcon.scale-*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <!--
+    Defining the "Msix" ProjectCapability here allows the Single-project MSIX Packaging
+    Tools extension to be activated for this project even if the Windows App SDK Nuget
+    package has not yet been restored.
+  -->
+  <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
+    <ProjectCapability Include="Msix" />
+  </ItemGroup>
+
+  <!--
+    Microsoft.Windows.SDK.BuildTools.WinApp adds first-class support for
+    `dotnet run` on packaged WinUI apps: it hooks the .NET CLI Run target to
+    register a debug identity via the winapp CLI and launch the app with
+    package identity (AUMID).
+    Set <EnableWinAppRunSupport>false</EnableWinAppRunSupport> in a
+    <PropertyGroup> above to opt out.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.9" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2270" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.2.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Segmented" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.4.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Gitplorer.Core\Gitplorer.Core.csproj" />
+    <!-- ウィンドウ位置・サイズの永続化と、タイトルバーのキャプションボタン配色を提供する共通ライブラリ。subtree で ..\External\ に内包し、別プロジェクトとして参照する。 -->
+    <!-- self-contained publish では WindowsAppSDKSelfContained がコマンドラインのグローバルプロパティとしてこの参照先にも伝播し、ライブラリ側もフレームワークの資材(resources.pri 等)を自分の生成物へ統合してしまう。それが本体側の統合と衝突して publish が PRI175/PRI277 (エントリ重複) で失敗するため、この参照に限りプロパティを解除し、ランタイム資材は本体だけが抱えるようにする。 -->
+    <ProjectReference Include="..\External\Romly.WinUI.Common\Romly.WinUI.Common.csproj" UndefineProperties="WindowsAppSDKSelfContained" />
+  </ItemGroup>
+
+  <!--
+    Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
+    Explorer "Package and Publish" context menu entry to be enabled for this project even if
+    the Windows App SDK Nuget package has not yet been restored.
+  -->
+  <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
+    <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
+  </PropertyGroup>
+
+  <!-- Publish Properties -->
+  <PropertyGroup>
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
+    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
+    <!-- WinUI 3 の XAML 型は実行時にリフレクションと WinRT の QueryInterface で解決されるため、トリマーには到達性が判定できない。トリムすると Microsoft.WinUI.dll から必要な型が削られ、起動直後に E_NOINTERFACE (0x80004002) で落ちる。構成を問わずトリムしない。 -->
+    <PublishTrimmed>False</PublishTrimmed>
+  </PropertyGroup>
+
+  <!--
+    Windows ML のネイティブランタイムを配布物から外す。Microsoft.Windows.AI.MachineLearning パッケージは onnxruntime.dll と DirectML.dll という機械学習エンジンを抱えており、両者だけで 40MB 近くを占める。このアプリは Windows AI の API を一切呼ばないため、同梱しても実行されない死荷重になる。
+    WindowsAppSDKSelfContained での publish では、これらは .NET SDK の Microsoft.NET.Publish.targets が ResolvedFileToPublish へ積むため、Windows App SDK 側のスイッチ(WindowsAppSDKMLPassthroughOnnxRuntime)では止まらない。publish の収集結果から直接除く。
+    ファイル名ではなくパッケージ ID と資産種別で判定するため、パッケージ側で同梱物が増減しても追随する。同パッケージのマネージド参照(Microsoft.ML.OnnxRuntime.dll)は AssetType が native ではないので残り、参照解決は壊れない。
+  -->
+  <Target Name="RemoveWindowsMLNativeFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.Windows.AI.MachineLearning' and '%(ResolvedFileToPublish.AssetType)' == 'native'" />
+    </ItemGroup>
+  </Target>
+</Project>

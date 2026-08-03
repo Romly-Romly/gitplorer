@@ -1,0 +1,3193 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+	x:Class="Gitplorer_App.MainPage"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:controls="using:Gitplorer_App.Controls"
+	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:local="using:Gitplorer_App"
+	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	xmlns:models="using:Gitplorer.Core.Models"
+	xmlns:tkcontrols="using:CommunityToolkit.WinUI.Controls"
+	xmlns:vm="using:Gitplorer.Core.ViewModels"
+	KeyboardAcceleratorPlacementMode="Hidden"
+	mc:Ignorable="d">
+
+	<Page.Resources>
+		<!-- ツールバーのアイコンボタン: 枠のないアクティビティバー風の見た目に揃える -->
+		<Style x:Key="ToolBarButtonStyle" TargetType="Button">
+			<Setter Property="Width" Value="44" />
+			<Setter Property="Height" Value="44" />
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="HorizontalAlignment" Value="Center" />
+			<Setter Property="HorizontalContentAlignment" Value="Center" />
+			<Setter Property="VerticalContentAlignment" Value="Center" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+		</Style>
+
+		<!-- ツールバーの選択中インジケーター: 開いているペインのボタンの左縁に出す縦のアクセント帯。タブの下線に相当する。 -->
+		<Style x:Key="ToolBarIndicatorStyle" TargetType="Border">
+			<Setter Property="Width" Value="3" />
+			<Setter Property="Height" Value="24" />
+			<Setter Property="HorizontalAlignment" Value="Left" />
+			<Setter Property="VerticalAlignment" Value="Center" />
+			<Setter Property="CornerRadius" Value="1.5" />
+			<Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+		</Style>
+
+		<!-- 客領域のツールバーのボタン: アイコンとラベルを横に並べ、枠と地色を持たない平らな見た目でツールバーへ並べる。幅は内容に合わせ、高さだけを揃える。既定のボタンスタイルを土台にして、角丸・ホバーの塗り・フォーカス枠を Fluent 標準に揃えたうえで、地色と枠だけを消す。 -->
+		<Style
+			x:Key="CommandBarButtonStyle"
+			BasedOn="{StaticResource DefaultButtonStyle}"
+			TargetType="Button">
+			<Setter Property="Height" Value="32" />
+			<Setter Property="MinWidth" Value="0" />
+			<Setter Property="Padding" Value="10,0" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+		</Style>
+
+		<!-- 客領域のツールバーの切り替えボタン: 上のボタンと寸法・見た目を揃え、押下で入り切りする設定(隠しファイルの表示)に用いる。既定のトグルボタンスタイルを土台にして角丸などを揃える。 -->
+		<Style
+			x:Key="CommandBarToggleButtonStyle"
+			BasedOn="{StaticResource DefaultToggleButtonStyle}"
+			TargetType="ToggleButton">
+			<Setter Property="Height" Value="32" />
+			<Setter Property="MinWidth" Value="0" />
+			<Setter Property="Padding" Value="10,0" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+		</Style>
+
+		<!-- ファイル一覧の列見出しボタン: 列いっぱいに広げて押しやすくしつつ、平常時はボタンの縁や地色を出さず見出しとして馴染ませる。押下時の並び替えの当たり判定を列全体に広げるため HorizontalAlignment を Stretch にする。 -->
+		<Style x:Key="ColumnHeaderButtonStyle" TargetType="Button">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+			<Setter Property="Padding" Value="0,6" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="HorizontalAlignment" Value="Stretch" />
+			<Setter Property="VerticalAlignment" Value="Stretch" />
+			<Setter Property="HorizontalContentAlignment" Value="Left" />
+			<Setter Property="VerticalContentAlignment" Value="Center" />
+		</Style>
+
+		<!-- 見出し無しグループ(IsHeaderless が true)の見出しを畳むための変換器。コミットログでは WIP 行と末尾の行のグループ、変更ファイル一覧ではコミットの変更のグループが該当する。 -->
+		<local:CollapsedWhenTrueConverter x:Key="CollapsedWhenTrue" />
+
+		<!-- 変更ファイルの状態記号を、変更種別ごとの色ブラシへ変える変換器。追加は緑、削除・競合は赤、といった色分けに用いる。 -->
+		<local:ChangeKindToBrushConverter x:Key="ChangeKindToBrush" />
+
+		<!-- ブランチの札の色番号を、グラフのレーンと同じ配色表の色ブラシへ変える変換器。札の縁取り・アイコン・文字を、指すコミットの節点と同じレーンの色で塗るのに用いる。 -->
+		<local:ColorIndexToBrushConverter x:Key="ColorIndexToBrush" />
+
+		<!-- ブランチの札がリモート追跡枝かどうかを、不透明度へ変える変換器。リモートの枝を薄く見せてローカルと分けるのに用いる。 -->
+		<local:RemoteToOpacityConverter x:Key="RemoteToOpacity" />
+
+		<!-- コミットグラフの桁幅の共有値。データテンプレートはページの ViewModel へ直接束縛できないため、この実体を介して各行・見出し・列見出しのグラフ桁の幅を揃える。レーン数はコード側が ViewModel の最大レーン数に合わせて書き込む。 -->
+		<controls:GraphMetrics x:Key="GraphMetrics" />
+
+		<!-- ファイル名検索の検索語の共有値。データテンプレートはページの ViewModel へ直接束縛できないため、この実体を介して各行へ検索語を配り、ファイル名のヒット箇所のハイライトに用いる。検索語はコード側が ViewModel の FileSearchQuery に合わせて書き込む。 -->
+		<controls:FileSearchState x:Key="FileSearch" />
+
+		<!-- 一覧の各列の表示・非表示の共有値。列見出しの右クリックメニューでの切り替えをコード側が書き込み、見出しと各行のセルが Visibility へ束縛して表示を揃える。起動時にコード側が保存済みの値で初期化する。 -->
+		<controls:ColumnState x:Key="FilesModifiedColumn" />
+		<controls:ColumnState x:Key="FilesCreatedColumn" />
+		<controls:ColumnState x:Key="FilesAccessedColumn" />
+		<controls:ColumnState x:Key="FilesSizeColumn" />
+		<controls:ColumnState x:Key="CommitShaColumn" />
+
+		<!-- ごみ箱の一覧の各列の表示・非表示。掲げる列が通常のフォルダーと異なるため、共通のサイズ列も含めて別の実体を持ち、表示の記憶も別に保つ。 -->
+		<controls:ColumnState x:Key="RecycleBinOriginalLocationColumn" />
+		<controls:ColumnState x:Key="RecycleBinDeletedAtColumn" />
+		<controls:ColumnState x:Key="RecycleBinSizeColumn" />
+
+		<!-- コミットログのグループ見出しの器。既定の器は 44px の最小高さと区切り線を持ち、器はグループごとに選べないため、最小限へ差し替えて見出しの体裁は HeaderTemplate 側へ移す。これにより WIP グループのように見出しを畳んだグループは高さ 0 になり、余計な隙間を残さない。 -->
+		<Style x:Key="CommitGroupHeaderContainerStyle" TargetType="ListViewHeaderItem">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="Margin" Value="0" />
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="ListViewHeaderItem">
+						<ContentPresenter
+							HorizontalContentAlignment="Stretch"
+							Content="{TemplateBinding Content}"
+							ContentTemplate="{TemplateBinding ContentTemplate}" />
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<!-- 注釈付きタグの札。中身(メッセージ・貼った人・日時)を持つ第一級オブジェクトとして、アクセント色で塗りつぶしタグ形のアイコンを添えて重く見せる。ホバーで中身を覗かせる。TagRef 1 件を受け取る。 -->
+		<DataTemplate x:Key="AnnotatedTagPillTemplate" x:DataType="models:TagRef">
+			<Border
+				Margin="0,0,6,0"
+				Padding="6,1"
+				VerticalAlignment="Center"
+				Background="{ThemeResource AccentFillColorDefaultBrush}"
+				BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+				BorderThickness="1"
+				CornerRadius="3"
+				ToolTipService.ToolTip="{x:Bind AnnotationTooltip}">
+				<StackPanel Orientation="Horizontal" Spacing="4">
+					<FontIcon
+						VerticalAlignment="Center"
+						FontSize="11"
+						Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+						Glyph="&#xE8EC;" />
+					<TextBlock
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+						Text="{x:Bind Name}" />
+				</StackPanel>
+			</Border>
+		</DataTemplate>
+
+		<!-- 軽量タグの札。コミットを指すだけのポインタとして、塗りを持たずアクセント色の縁取りだけの中空の札で軽く見せる。TagRef 1 件を受け取る。 -->
+		<DataTemplate x:Key="LightweightTagPillTemplate" x:DataType="models:TagRef">
+			<Border
+				Margin="0,0,6,0"
+				Padding="6,1"
+				VerticalAlignment="Center"
+				Background="Transparent"
+				BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+				BorderThickness="1"
+				CornerRadius="3">
+				<TextBlock
+					VerticalAlignment="Center"
+					FontSize="12"
+					Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+					Text="{x:Bind Name}" />
+			</Border>
+		</DataTemplate>
+
+		<!-- タグの札を注釈付き/軽量で振り分ける選択器。メッセージ前の札一覧の各項目に用いる。 -->
+		<local:TagPillTemplateSelector
+			x:Key="TagPillTemplateSelector"
+			Annotated="{StaticResource AnnotatedTagPillTemplate}"
+			Lightweight="{StaticResource LightweightTagPillTemplate}" />
+
+		<!-- HEAD 以外のブランチの札。指すコミットの節点と同じレーンの色で縁取り、内側を塗らない中空の札に git ブランチ形のアイコンを添える。色でグラフのレーンとひも付け、どの色の線がどのブランチかを辿れるようにする。リモート追跡枝は薄く描いてローカルと分ける。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。BranchRef 1 件を受け取る。 -->
+		<DataTemplate x:Key="BranchPillTemplate" x:DataType="models:BranchRef">
+			<Border
+				Margin="0,0,6,0"
+				Padding="6,1"
+				VerticalAlignment="Center"
+				Background="Transparent"
+				BorderBrush="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
+				BorderThickness="1"
+				CornerRadius="3"
+				Opacity="{x:Bind IsRemote, Converter={StaticResource RemoteToOpacity}}">
+				<StackPanel Orientation="Horizontal" Spacing="4">
+					<Viewbox
+						Width="12"
+						Height="12"
+						VerticalAlignment="Center">
+						<Path
+							Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+							Fill="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}" />
+					</Viewbox>
+					<TextBlock
+						VerticalAlignment="Center"
+						FontSize="12"
+						Foreground="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
+						Text="{x:Bind Name}" />
+				</StackPanel>
+			</Border>
+		</DataTemplate>
+
+		<!-- 現在の枝(HEAD)の札。今いる場所を示すものとして、レーンの色で塗りつぶした札にし、他の枝の中空の札から際立たせる。文字とアイコンは塗りの上で読めるよう白基調にする。BranchRef 1 件を受け取る。 -->
+		<DataTemplate x:Key="HeadBranchPillTemplate" x:DataType="models:BranchRef">
+			<Border
+				Margin="0,0,6,0"
+				Padding="6,1"
+				VerticalAlignment="Center"
+				Background="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
+				BorderBrush="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
+				BorderThickness="1"
+				CornerRadius="3">
+				<StackPanel Orientation="Horizontal" Spacing="4">
+					<Viewbox
+						Width="12"
+						Height="12"
+						VerticalAlignment="Center">
+						<Path
+							Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+							Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+					</Viewbox>
+					<TextBlock
+						VerticalAlignment="Center"
+						FontSize="12"
+						FontWeight="SemiBold"
+						Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+						Text="{x:Bind Name}" />
+				</StackPanel>
+			</Border>
+		</DataTemplate>
+
+		<!-- ブランチの札を現在の枝(HEAD)/それ以外で振り分ける選択器。メッセージ前の札一覧の各項目に用いる。 -->
+		<local:BranchPillTemplateSelector
+			x:Key="BranchPillTemplateSelector"
+			Head="{StaticResource HeadBranchPillTemplate}"
+			Other="{StaticResource BranchPillTemplate}" />
+
+		<!-- 参照ピッカーのブランチ 1 件の行。git ブランチ形のアイコンに名前を添え、右端に指すコミットの短縮ハッシュを置いて飛び先の見当を付けられるようにする。現在の枝(HEAD)は名前を太らせて際立たせ、リモート追跡枝は行ごと薄くしてローカルと分ける。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。RepoRefItem 1 件を受け取る。 -->
+		<DataTemplate x:Key="RefBranchRowTemplate" x:DataType="models:RepoRefItem">
+			<Grid
+				Padding="0,6"
+				ColumnSpacing="8"
+				Opacity="{x:Bind local:MainPage.RemoteRefOpacity(Kind)}"
+				ToolTipService.ToolTip="{x:Bind Tooltip}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="Auto" />
+				</Grid.ColumnDefinitions>
+
+				<Viewbox
+					Grid.Column="0"
+					Width="14"
+					Height="14"
+					VerticalAlignment="Center">
+					<Path
+						Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+						Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+				</Viewbox>
+				<TextBlock
+					Grid.Column="1"
+					VerticalAlignment="Center"
+					FontWeight="{x:Bind local:MainPage.HeadRefFontWeight(IsHead)}"
+					Text="{x:Bind Name}"
+					TextTrimming="CharacterEllipsis" />
+				<TextBlock
+					Grid.Column="2"
+					VerticalAlignment="Center"
+					FontFamily="Consolas"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind ShortSha}" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- 参照ピッカーのタグ 1 件の行。タグ形のアイコンに名前を添え、右端に指すコミットの短縮ハッシュを置く。RepoRefItem 1 件を受け取る。 -->
+		<DataTemplate x:Key="RefTagRowTemplate" x:DataType="models:RepoRefItem">
+			<Grid
+				Padding="0,6"
+				ColumnSpacing="8"
+				ToolTipService.ToolTip="{x:Bind Tooltip}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="Auto" />
+				</Grid.ColumnDefinitions>
+
+				<FontIcon
+					Grid.Column="0"
+					VerticalAlignment="Center"
+					FontSize="14"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Glyph="&#xE8EC;" />
+				<TextBlock
+					Grid.Column="1"
+					VerticalAlignment="Center"
+					Text="{x:Bind Name}"
+					TextTrimming="CharacterEllipsis" />
+				<TextBlock
+					Grid.Column="2"
+					VerticalAlignment="Center"
+					FontFamily="Consolas"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind ShortSha}" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- 参照ピッカーの行をブランチ/タグで振り分ける選択器。 -->
+		<local:RefItemTemplateSelector
+			x:Key="RefItemTemplateSelector"
+			Branch="{StaticResource RefBranchRowTemplate}"
+			Tag="{StaticResource RefTagRowTemplate}" />
+
+		<!-- 関連リポジトリピッカーの 1 件の行。種別のアイコン(サブモジュールはフォルダー、リモートは地球)に名前を添え、右端に補足(チェックアウト中の短縮ハッシュや接続先)を置く。未取得のサブモジュールと、ブラウザーで開けない接続先のリモートは行ごと薄くして、選んでも中身へ届かないことを伝える。RelatedRepoItem 1 件を受け取る。 -->
+		<DataTemplate x:Key="RelatedRepoRowTemplate" x:DataType="models:RelatedRepoItem">
+			<Grid
+				Padding="0,6"
+				ColumnSpacing="8"
+				Opacity="{x:Bind local:MainPage.MutedOpacity(IsMuted)}"
+				ToolTipService.ToolTip="{x:Bind Tooltip}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="Auto" />
+				</Grid.ColumnDefinitions>
+
+				<FontIcon
+					Grid.Column="0"
+					VerticalAlignment="Center"
+					FontSize="14"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Glyph="{x:Bind local:MainPage.RelatedRepoGlyph(Kind)}" />
+				<TextBlock
+					Grid.Column="1"
+					VerticalAlignment="Center"
+					Text="{x:Bind Name}"
+					TextTrimming="CharacterEllipsis" />
+				<TextBlock
+					Grid.Column="2"
+					MaxWidth="150"
+					VerticalAlignment="Center"
+					FontFamily="Consolas"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind Detail}"
+					TextTrimming="CharacterEllipsis" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- コミット行のテンプレート。左のグラフ桁に続けてメッセージ・作者・日時・SHA の 4 列で 1 コミットを示す。SHA は参照用の情報のため右端へ置き、メッセージを先頭に出す。メッセージ列は、タグの札(あれば)に続けて表題を置き、本文があればその冒頭を淡色で添えて本文の有無と出だしを一覧のまま読めるようにする。表題と抜粋は 1 つの TextBlock 内の Run で並べ、幅に入りきらない分は表題側から順に省略記号で切れる。グラフ桁は行の縦余白ぶんを負のマージンで食い、行の全高を占めて上下の行と桁を合わせて連なる。行の右クリックでタグの付け外しのメニューを出す。列の間隔(12px)は各列の内容の左マージン(SHA 列は器の左 Padding)で確保し、列見出し側と一致させる。SHA 列は表示・非表示を切り替えられるため Auto 幅とし、固定幅の器を畳むと間隔ごと消える。 -->
+		<DataTemplate x:Key="CommitRowTemplate" x:DataType="models:CommitInfo">
+			<Grid Padding="0,7" ContextRequested="CommitRow_ContextRequested">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="212" />
+					<ColumnDefinition Width="144" />
+					<ColumnDefinition Width="Auto" />
+				</Grid.ColumnDefinitions>
+
+				<controls:CommitGraphCell
+					Grid.Column="0"
+					Width="{Binding ColumnWidth, Source={StaticResource GraphMetrics}}"
+					Margin="0,-7"
+					VerticalAlignment="Stretch"
+					Mode="Commit"
+					Row="{x:Bind Graph, Mode=OneWay}" />
+				<Grid Grid.Column="1" Margin="12,0,0,0">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+					</Grid.ColumnDefinitions>
+
+					<ItemsControl
+						Grid.Column="0"
+						VerticalAlignment="Center"
+						ItemsSource="{x:Bind Branches, Mode=OneWay}"
+						ItemTemplateSelector="{StaticResource BranchPillTemplateSelector}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Orientation="Horizontal" />
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+					</ItemsControl>
+					<ItemsControl
+						Grid.Column="1"
+						VerticalAlignment="Center"
+						ItemsSource="{x:Bind Tags, Mode=OneWay}"
+						ItemTemplateSelector="{StaticResource TagPillTemplateSelector}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Orientation="Horizontal" />
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+					</ItemsControl>
+					<TextBlock
+						Grid.Column="2"
+						VerticalAlignment="Center"
+						TextTrimming="CharacterEllipsis">
+						<Run Text="{x:Bind MessageShort}" />
+						<Run Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text="{x:Bind MessageExcerpt}" />
+					</TextBlock>
+				</Grid>
+				<TextBlock
+					Grid.Column="2"
+					Margin="12,0,0,0"
+					VerticalAlignment="Center"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Text="{x:Bind AuthorDisplay}"
+					TextTrimming="CharacterEllipsis"
+					ToolTipService.ToolTip="{x:Bind AuthorDisplay}" />
+				<TextBlock
+					Grid.Column="3"
+					Margin="12,0,0,0"
+					VerticalAlignment="Center"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Text="{x:Bind WhenText}" />
+				<Border
+					Grid.Column="4"
+					Width="84"
+					Padding="12,0,0,0"
+					Visibility="{Binding Visibility, Source={StaticResource CommitShaColumn}}">
+					<TextBlock
+						VerticalAlignment="Center"
+						FontFamily="Consolas"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind ShortSha}" />
+				</Border>
+			</Grid>
+		</DataTemplate>
+
+		<!-- WIP 行のテンプレート。左のグラフ桁に作業ツリーの変更を示す中空の節点、メッセージ列に変更件数の要約、右端の SHA 列に "WIP" を出す。作者・日時の列は持たない。列位置はコミット行と合わせる。 -->
+		<DataTemplate x:Key="WipRowTemplate" x:DataType="models:WorkingTreeEntry">
+			<Grid Padding="0,7">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="212" />
+					<ColumnDefinition Width="144" />
+					<ColumnDefinition Width="Auto" />
+				</Grid.ColumnDefinitions>
+
+				<controls:CommitGraphCell
+					Grid.Column="0"
+					Width="{Binding ColumnWidth, Source={StaticResource GraphMetrics}}"
+					Margin="0,-7"
+					VerticalAlignment="Stretch"
+					Mode="WorkingTree"
+					WorkingTreeConnector="{x:Bind ConnectsToHead}"
+					WorkingTreeSevered="{x:Bind HasSeveredHead}" />
+				<TextBlock
+					Grid.Column="1"
+					Margin="12,0,0,0"
+					VerticalAlignment="Center"
+					Text="{x:Bind Summary}"
+					TextTrimming="CharacterEllipsis" />
+				<Border
+					Grid.Column="4"
+					Width="84"
+					Padding="12,0,0,0"
+					Visibility="{Binding Visibility, Source={StaticResource CommitShaColumn}}">
+					<TextBlock
+						VerticalAlignment="Center"
+						FontFamily="Consolas"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="WIP" />
+				</Border>
+			</Grid>
+		</DataTemplate>
+
+		<!-- コミットログ末尾の行のテンプレート。左のグラフ桁に、最後のコミットからさらに下(まだ読み込んでいない古いコミット)へ続くレーンをそのまま縦に通す。まだ古いコミットが残っているときは追加読み込みのボタンを、そうでないときは案内文(これより前にコミットが無い旨、または非リポジトリのフォルダーでコミットログが無い理由)を控えめに示す。 -->
+		<DataTemplate x:Key="CommitLogFooterTemplate" x:DataType="models:CommitLogFooter">
+			<Grid Padding="0,10" ColumnSpacing="12">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+				</Grid.ColumnDefinitions>
+
+				<controls:CommitGraphCell
+					Grid.Column="0"
+					Width="{Binding ColumnWidth, Source={StaticResource GraphMetrics}}"
+					Margin="0,-10"
+					VerticalAlignment="Stretch"
+					Lanes="{x:Bind GraphLanes}"
+					Mode="Header" />
+
+				<!-- まだ古いコミットが残っているとき。押すと 1 ページ分を読み足す。読み込みの最中は押せなくし、隣で輪を回して進行中であることを示す。 -->
+				<StackPanel
+					Grid.Column="1"
+					Orientation="Horizontal"
+					Spacing="8"
+					Visibility="{x:Bind local:MainPage.VisibleWhen(HasMore)}">
+					<Button Click="LoadMoreCommits_Click" IsEnabled="{x:Bind CanLoadMore, Mode=OneWay}">
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<FontIcon
+								VerticalAlignment="Center"
+								FontSize="14"
+								Glyph="&#xE70D;" />
+							<TextBlock x:Uid="LoadMoreCommitsLabel" VerticalAlignment="Center" />
+						</StackPanel>
+					</Button>
+					<ProgressRing
+						Width="16"
+						Height="16"
+						VerticalAlignment="Center"
+						IsActive="{x:Bind IsLoading, Mode=OneWay}"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(IsLoading), Mode=OneWay}" />
+				</StackPanel>
+
+				<!-- 追加読み込みの誘いを出さないときの案内文。ここが履歴の始まりであることや、非リポジトリのフォルダーでコミットログが無い理由を示し、読み込みが途中で止まっているのではないと分かるようにする。 -->
+				<TextBlock
+					Grid.Column="1"
+					VerticalAlignment="Center"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind Caption}"
+					Visibility="{x:Bind local:MainPage.CollapsedWhen(HasMore)}" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- コミット行・WIP 行の器。左右の内側余白は列見出しと揃え、行の内容が列いっぱいに広がるよう引き伸ばす。 -->
+		<Style
+			x:Key="CommitRowContainerStyle"
+			BasedOn="{StaticResource DefaultListViewItemStyle}"
+			TargetType="ListViewItem">
+			<Setter Property="Padding" Value="12,0" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+		</Style>
+
+		<!-- コミットログ末尾の行の器。選択の対象ではないため、選択・ホバーの装飾を持たない最小限の器にし、キーボードの巡回からも外す。左右の内側余白はコミット行と揃えて桁を合わせる。 -->
+		<Style x:Key="CommitLogFooterContainerStyle" TargetType="ListViewItem">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="Margin" Value="0" />
+			<Setter Property="Padding" Value="12,0" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="IsTabStop" Value="False" />
+			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="ListViewItem">
+						<ContentPresenter
+							Padding="{TemplateBinding Padding}"
+							HorizontalContentAlignment="Stretch"
+							Content="{TemplateBinding Content}"
+							ContentTemplate="{TemplateBinding ContentTemplate}" />
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<!-- コミット詳細に並べる親コミット 1 件のテンプレート。短縮ハッシュをリンクとして示し、押すとその親をコミットログで選び直して見せる。コミットログに読み込んでいない古い親は飛び先が無いため、押せない見た目にする。 -->
+		<DataTemplate x:Key="CommitParentLinkTemplate" x:DataType="models:CommitParentLink">
+			<HyperlinkButton
+				MinWidth="0"
+				MinHeight="0"
+				Margin="0,0,8,0"
+				Padding="0"
+				Click="ParentLink_Click"
+				Content="{x:Bind ShortSha}"
+				FontFamily="Consolas"
+				FontSize="12"
+				IsEnabled="{x:Bind CanJump}"
+				ToolTipService.ToolTip="{x:Bind Sha}" />
+		</DataTemplate>
+
+		<!-- 変更ファイル 1 件の行テンプレート。左から順に、変更種別の 1 文字記号(種別ごとの色)、拡張子ごとの型アイコン、リポジトリルートからの相対パスを出す。型アイコンはパスの直前へ置き、アイコンと名前で 1 つの塊として読ませる。パスが長いときは省略し、全文はツールチップで示す。 -->
+		<DataTemplate x:Key="DiffFileRowTemplate" x:DataType="models:DiffFileEntry">
+			<Grid
+				Padding="0,5"
+				ColumnSpacing="8"
+				ContextRequested="DiffFileRow_ContextRequested">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="16" />
+					<ColumnDefinition Width="16" />
+					<ColumnDefinition Width="*" />
+				</Grid.ColumnDefinitions>
+
+				<TextBlock
+					Grid.Column="0"
+					VerticalAlignment="Center"
+					FontFamily="Consolas"
+					Foreground="{x:Bind ChangeKind, Converter={StaticResource ChangeKindToBrush}}"
+					Text="{x:Bind StatusGlyph}" />
+				<controls:DiffFileIcon
+					Grid.Column="1"
+					VerticalAlignment="Center"
+					Entry="{x:Bind}" />
+				<TextBlock
+					Grid.Column="2"
+					VerticalAlignment="Center"
+					Text="{x:Bind DisplayPath}"
+					TextTrimming="CharacterEllipsis"
+					ToolTipService.ToolTip="{x:Bind DisplayPath}" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- ファイル一覧の項目自身の右クリックメニュー。名前の変更と削除を上段のアイコンにまとめ、残りは下段に並べる。詳細表示の行とサムネイル表示のタイルの両テンプレートで共有し、働きかける相手はメニューを開いた要素(Target)のデータコンテキストから引き当てる。 -->
+		<CommandBarFlyout
+			x:Key="FileItemContextFlyout"
+			AlwaysExpanded="True"
+			Opening="FileItemMenu_Opening">
+			<CommandBarFlyout.PrimaryCommands>
+				<AppBarButton
+					x:Uid="MenuCutBar"
+					Click="FileItem_Cut_Click"
+					Icon="Cut" />
+				<AppBarButton
+					x:Uid="MenuCopyBar"
+					Click="FileItem_Copy_Click"
+					Icon="Copy" />
+				<AppBarButton
+					x:Uid="MenuRenameBar"
+					Click="FileItem_Rename_Click"
+					Icon="Rename"
+					Tag="rename" />
+				<AppBarButton
+					x:Uid="MenuDeleteBar"
+					Click="FileItem_Delete_Click"
+					Icon="Delete" />
+			</CommandBarFlyout.PrimaryCommands>
+			<CommandBarFlyout.SecondaryCommands>
+				<!-- 既定のアプリで開く。掲げるアイコンとアプリ名のツールチップは項目ごとに変わるため、メニューを開く際に与える。 -->
+				<AppBarButton
+					x:Uid="MenuOpenBar"
+					Click="FileItem_Open_Click"
+					Tag="open" />
+				<AppBarButton
+					x:Uid="MenuDuplicateBar"
+					Click="FileItem_Duplicate_Click"
+					KeyboardAcceleratorTextOverride="Ctrl+D"
+					Tag="duplicate">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE8C8;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<AppBarSeparator />
+				<AppBarButton
+					x:Uid="MenuOpenInExplorerBar"
+					Click="FileItem_OpenInExplorer_Click"
+					Tag="explorer">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE838;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<AppBarButton
+					x:Uid="MenuOpenInTerminalBar"
+					Click="FileItem_OpenInTerminal_Click"
+					Tag="terminal">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE756;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+				<AppBarButton x:Uid="MenuOpenWithBar" Tag="openWith">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE7AC;" />
+					</AppBarButton.Icon>
+					<AppBarButton.Flyout>
+						<MenuFlyout />
+					</AppBarButton.Flyout>
+				</AppBarButton>
+				<AppBarButton x:Uid="MenuCopyPathBar" Click="FileItem_CopyPath_Click">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE8C8;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<AppBarButton
+					x:Uid="MenuAddFavoriteBar"
+					Click="FileItem_AddFavorite_Click"
+					Tag="addFavorite">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE734;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+			</CommandBarFlyout.SecondaryCommands>
+		</CommandBarFlyout>
+
+		<!-- ごみ箱の項目自身の右クリックメニュー。ごみ箱の項目にできるのは元に戻すか完全に削除するかの二つだけのため、その二つを上段のアイコンに据え、下段には捨てられる前の場所を辿る操作を置く。詳細表示の行とサムネイル表示のタイルの両テンプレートで共有する。 -->
+		<CommandBarFlyout
+			x:Key="RecycleBinItemContextFlyout"
+			AlwaysExpanded="True"
+			Opening="RecycleBinItemMenu_Opening">
+			<CommandBarFlyout.PrimaryCommands>
+				<AppBarButton x:Uid="MenuRestoreBar" Click="RecycleBinItem_Restore_Click">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE7A7;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<AppBarButton
+					x:Uid="MenuDeletePermanentlyBar"
+					Click="RecycleBinItem_Delete_Click"
+					Icon="Delete" />
+			</CommandBarFlyout.PrimaryCommands>
+			<CommandBarFlyout.SecondaryCommands>
+				<!-- 捨てられる前に入っていたフォルダーを現在地として開く。そのフォルダーが既に無い項目では押せない。 -->
+				<AppBarButton
+					x:Uid="MenuOpenOriginalLocationBar"
+					Click="RecycleBinItem_OpenOriginalLocation_Click"
+					Tag="openOriginalLocation">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE838;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<AppBarButton
+					x:Uid="MenuCopyOriginalPathBar"
+					Click="RecycleBinItem_CopyOriginalPath_Click"
+					Tag="copyOriginalPath">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE8C8;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+			</CommandBarFlyout.SecondaryCommands>
+		</CommandBarFlyout>
+
+		<!-- 詳細表示のファイル一覧に項目を縦一列で並べるパネル。ListView の既定と同じ構成だが、サムネイル表示との切り替えで差し替えるため明示のリソースにする。 -->
+		<ItemsPanelTemplate x:Key="FilesDetailsItemsPanel">
+			<ItemsStackPanel />
+		</ItemsPanelTemplate>
+
+		<!-- サムネイル表示のファイル一覧に項目をタイル状に敷き詰めるパネル。セル寸法は固定で、タイルテンプレートの中身(縮小画像 96・ラベル 2 行・余白)に合わせる。矩形選択の行・列の換算もこの寸法を物差しに使う。 -->
+		<ItemsPanelTemplate x:Key="FilesThumbnailsItemsPanel">
+			<ItemsWrapGrid
+				ItemHeight="148"
+				ItemWidth="120"
+				Orientation="Horizontal" />
+		</ItemsPanelTemplate>
+
+		<!-- サムネイル表示のタイルの器。セルとの間に Margin を持たせ、タイルの間に項目の当たり判定が届かない隙間を作る。隙間はエクスプローラーと同じく空欄として扱われ、クリックしても項目が選ばれず、矩形選択を始められ、右クリックは空欄用メニューになる。 -->
+		<Style
+			x:Key="FilesTileContainerStyle"
+			BasedOn="{StaticResource DefaultListViewItemStyle}"
+			TargetType="ListViewItem">
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="MinWidth" Value="0" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="Margin" Value="2" />
+			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+			<Setter Property="VerticalContentAlignment" Value="Stretch" />
+		</Style>
+
+		<!-- サムネイル表示のタイル 1 件のテンプレート。上に縮小画像、下に名前の縦組み。タイルの背景は選択中だけ透明を敷き、選択中はタイル内の空白部分も右クリックの当たり判定に含める。非選択のタイルでは縮小画像とラベルの上だけが項目の当たり判定で、残りは下敷きの一覧へ抜けて空欄扱いになる。この境界はコードビハインドの押下の振り分け(IsRowChrome)にも共有される。名前編集中はラベルの代わりに入力欄を出す。 -->
+		<DataTemplate x:Key="FileTileTemplate" x:DataType="models:FileSystemEntry">
+			<Grid
+				Padding="4"
+				Background="{x:Bind local:MainPage.RowHitTestBackground(IsSelected), Mode=OneWay}"
+				ContextFlyout="{StaticResource FileItemContextFlyout}"
+				Opacity="{x:Bind local:MainPage.HiddenOpacity(IsHidden)}"
+				RowSpacing="4">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="96" />
+					<RowDefinition Height="Auto" />
+				</Grid.RowDefinitions>
+
+				<controls:FileThumbnail
+					Grid.Row="0"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center"
+					Entry="{x:Bind}" />
+
+				<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。 -->
+				<TextBlock
+					Grid.Row="1"
+					HorizontalAlignment="Center"
+					local:SearchHighlight.Query="{Binding Query, Source={StaticResource FileSearch}}"
+					local:SearchHighlight.SourceText="{x:Bind Name, Mode=OneWay}"
+					MaxLines="2"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind Name, Mode=OneWay}"
+					TextAlignment="Center"
+					TextTrimming="CharacterEllipsis"
+					TextWrapping="Wrap"
+					Visibility="{x:Bind local:MainPage.CollapsedWhenEditing(IsEditing), Mode=OneWay}" />
+
+				<!-- インラインの名前編集欄。IsEditing の間だけ現れ、生成直後にフォーカスと全選択を行う。 -->
+				<TextBox
+					Grid.Row="1"
+					KeyDown="RenameBox_KeyDown"
+					Loaded="RenameBox_Loaded"
+					LostFocus="RenameBox_LostFocus"
+					Text="{x:Bind Name, Mode=OneWay}"
+					Visibility="{x:Bind local:MainPage.VisibleWhenEditing(IsEditing), Mode=OneWay}" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- ごみ箱の詳細表示の行 1 件のテンプレート。掲げるのは名前・捨てられる前の場所・捨てられた日時・サイズ。当たり判定と余白の作りは通常のフォルダーの行と揃え、行間の隙間や右クリックの届く範囲が表示によって変わらないようにする。名前は編集できないため入力欄への差し替えは持たない。 -->
+		<DataTemplate x:Key="RecycleBinRowTemplate" x:DataType="models:RecycleBinEntry">
+			<Grid
+				Padding="0,6"
+				Background="{x:Bind local:MainPage.RowHitTestBackground(IsSelected), Mode=OneWay}"
+				ContextFlyout="{StaticResource RecycleBinItemContextFlyout}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="Auto" />
+				</Grid.ColumnDefinitions>
+
+				<!-- 名前列: アイコンと名前。掲げる名前は捨てられる前のもので、ごみ箱の中の控えのファイル名ではない。 -->
+				<Grid
+					Grid.Column="0"
+					HorizontalAlignment="Left"
+					Background="Transparent"
+					ColumnSpacing="10">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition Width="*" />
+					</Grid.ColumnDefinitions>
+
+					<controls:FileEntryIcon
+						Grid.Column="0"
+						VerticalAlignment="Center"
+						Entry="{x:Bind}" />
+
+					<TextBlock
+						Grid.Column="1"
+						VerticalAlignment="Center"
+						local:SearchHighlight.Query="{Binding Query, Source={StaticResource FileSearch}}"
+						local:SearchHighlight.SourceText="{x:Bind Name, Mode=OneWay}"
+						Text="{x:Bind Name, Mode=OneWay}"
+						TextTrimming="CharacterEllipsis" />
+				</Grid>
+
+				<!-- 元の場所・削除日時・サイズ列。器の Border は地を持たないため当たり判定にならず、文字の矩形の上だけで項目メニューが出る。元の場所は長くなりがちなため、収まらないときは末尾を省略し、全体はツールチップで補う。 -->
+				<Border
+					Grid.Column="1"
+					Width="260"
+					Padding="12,0,0,0"
+					Visibility="{Binding Visibility, Source={StaticResource RecycleBinOriginalLocationColumn}}">
+					<TextBlock
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind OriginalLocation}"
+						TextTrimming="CharacterEllipsis"
+						ToolTipService.ToolTip="{x:Bind OriginalLocation}" />
+				</Border>
+				<Border
+					Grid.Column="2"
+					Width="172"
+					Padding="12,0,0,0"
+					Visibility="{Binding Visibility, Source={StaticResource RecycleBinDeletedAtColumn}}">
+					<TextBlock
+						HorizontalAlignment="Left"
+						VerticalAlignment="Center"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind DeletedAtText}" />
+				</Border>
+				<Border
+					Grid.Column="3"
+					Width="112"
+					Padding="12,0,0,0"
+					Visibility="{Binding Visibility, Source={StaticResource RecycleBinSizeColumn}}">
+					<TextBlock
+						HorizontalAlignment="Right"
+						VerticalAlignment="Center"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind SizeText, Mode=OneWay}" />
+				</Border>
+			</Grid>
+		</DataTemplate>
+
+		<!-- ごみ箱のサムネイル表示のタイル 1 件のテンプレート。作りは通常のフォルダーのタイルと揃え、名前を編集できない分だけ入力欄への差し替えを持たない。 -->
+		<DataTemplate x:Key="RecycleBinTileTemplate" x:DataType="models:RecycleBinEntry">
+			<Grid
+				Padding="4"
+				Background="{x:Bind local:MainPage.RowHitTestBackground(IsSelected), Mode=OneWay}"
+				ContextFlyout="{StaticResource RecycleBinItemContextFlyout}"
+				RowSpacing="4">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="96" />
+					<RowDefinition Height="Auto" />
+				</Grid.RowDefinitions>
+
+				<controls:FileThumbnail
+					Grid.Row="0"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center"
+					Entry="{x:Bind}" />
+
+				<TextBlock
+					Grid.Row="1"
+					HorizontalAlignment="Center"
+					local:SearchHighlight.Query="{Binding Query, Source={StaticResource FileSearch}}"
+					local:SearchHighlight.SourceText="{x:Bind Name, Mode=OneWay}"
+					MaxLines="2"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind Name, Mode=OneWay}"
+					TextAlignment="Center"
+					TextTrimming="CharacterEllipsis"
+					TextWrapping="Wrap" />
+			</Grid>
+		</DataTemplate>
+
+		<!-- コミットログのグループ表示に用いる。IsSourceGrouped により ViewModel.CommitGroups を、期間ごとの見出しを持つグループ付きのビューへ変換する。Source の割り当てと ListView への結線は、要素が生成された後にコードビハインドで行う。 -->
+		<CollectionViewSource x:Name="CommitsSource" IsSourceGrouped="True" />
+
+		<!-- 変更ファイル一覧のグループ表示に用いる。IsSourceGrouped により ViewModel.SelectedChangeGroups を、未ステージ・ステージ済み(コミットでは見出し無しの 1 グループ)のグループ付きビューへ変換する。Source の割り当てと ListView への結線はコードビハインドで行う。 -->
+		<CollectionViewSource x:Name="ChangesSource" IsSourceGrouped="True" />
+
+		<!-- 参照ピッカーの一覧のグループ表示に用いる。IsSourceGrouped により ViewModel.RefGroups を、ブランチ・リモート・タグの見出しを持つグループ付きビューへ変換する。Source の割り当てと ListView への結線はコードビハインドで行う。 -->
+		<CollectionViewSource x:Name="RefsSource" IsSourceGrouped="True" />
+
+		<!-- 関連リポジトリピッカーの一覧のグループ表示に用いる。IsSourceGrouped により ViewModel.RelatedGroups を、サブモジュール・リモートの見出しを持つグループ付きビューへ変換する。Source の割り当てと ListView への結線はコードビハインドで行う。 -->
+		<CollectionViewSource x:Name="RelatedSource" IsSourceGrouped="True" />
+
+		<!-- 進む・戻る・上へのドロップダウンで、git リポジトリの根の項目に添える印。パンくずと同じ枝形を、メニュー項目の Icon スロットに納まる PathIcon で描く。項目はコードで組み立てるため、テンプレートとして持ち、必要な片だけ実体化する。 -->
+		<DataTemplate x:Key="NavMenuRepositoryMarkTemplate">
+			<PathIcon
+				Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+				Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+		</DataTemplate>
+	</Page.Resources>
+
+	<!-- ページ全体のキーボードショートカット。Ctrl+F でファイル名検索ボックスへフォーカスを移す。ファイル一覧を見ているときにだけ意味を持つため、実際に移すかはコード側でビューの状態を見て判じる。Ctrl+B でサイドバーの表示・非表示を切り替える。Alt+← / Alt+→ / Alt+↑ はブラウザーやエクスプローラーと同じく戻る・進む・上へに割り当てる。 -->
+	<Page.KeyboardAccelerators>
+		<KeyboardAccelerator
+			Key="F"
+			Invoked="FileSearchAccelerator_Invoked"
+			Modifiers="Control" />
+		<KeyboardAccelerator
+			Key="B"
+			Invoked="ToggleSidebarAccelerator_Invoked"
+			Modifiers="Control" />
+		<KeyboardAccelerator
+			Key="Left"
+			Invoked="NavigateBackAccelerator_Invoked"
+			Modifiers="Menu" />
+		<KeyboardAccelerator
+			Key="Right"
+			Invoked="NavigateForwardAccelerator_Invoked"
+			Modifiers="Menu" />
+		<KeyboardAccelerator
+			Key="Up"
+			Invoked="NavigateUpAccelerator_Invoked"
+			Modifiers="Menu" />
+	</Page.KeyboardAccelerators>
+
+	<Grid>
+		<!-- 上段にウィンドウ全幅のアドレスバー行、下段にアクティビティバー・サイドバー・客領域を置く。アクティビティバーとサイドバーの天端が揃うよう、アドレスバー行はアクティビティバーの上まで届く。 -->
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+		<Grid.ColumnDefinitions>
+			<ColumnDefinition Width="Auto" />
+			<ColumnDefinition Width="*" />
+		</Grid.ColumnDefinitions>
+
+		<!-- ツールバー: 表示切り替えを担うアクティビティバー。ナビゲーション面として Mica の地にそのまま載せる。最下部にサイドバーの折り畳みと設定を置く -->
+		<Grid
+			Grid.Row="1"
+			Grid.Column="0"
+			Padding="4,8">
+			<Grid.RowDefinitions>
+				<RowDefinition Height="*" />
+				<RowDefinition Height="Auto" />
+			</Grid.RowDefinitions>
+
+			<StackPanel
+				Grid.Row="0"
+				Spacing="4"
+				VerticalAlignment="Top">
+				<Grid>
+					<Border x:Name="TreeIndicator" Style="{StaticResource ToolBarIndicatorStyle}" />
+					<Button
+						x:Uid="ToolBarTreeButton"
+						Click="ToolBarTree_Click"
+						Style="{StaticResource ToolBarButtonStyle}">
+						<FontIcon FontSize="18" Glyph="&#xE8B7;" />
+					</Button>
+				</Grid>
+				<Grid>
+					<Border
+						x:Name="FavoritesIndicator"
+						Style="{StaticResource ToolBarIndicatorStyle}"
+						Visibility="Collapsed" />
+					<Button
+						x:Uid="ToolBarFavoritesButton"
+						Click="ToolBarFavorites_Click"
+						Style="{StaticResource ToolBarButtonStyle}">
+						<FontIcon FontSize="18" Glyph="&#xE734;" />
+					</Button>
+				</Grid>
+				<Grid>
+					<Border
+						x:Name="HistoryIndicator"
+						Style="{StaticResource ToolBarIndicatorStyle}"
+						Visibility="Collapsed" />
+					<Button
+						x:Uid="ToolBarHistoryButton"
+						Click="ToolBarHistory_Click"
+						Style="{StaticResource ToolBarButtonStyle}">
+						<FontIcon FontSize="18" Glyph="&#xE81C;" />
+					</Button>
+				</Grid>
+				<Grid>
+					<Border
+						x:Name="PlacesIndicator"
+						Style="{StaticResource ToolBarIndicatorStyle}"
+						Visibility="Collapsed" />
+					<Button
+						x:Uid="ToolBarPlacesButton"
+						Click="ToolBarPlaces_Click"
+						Style="{StaticResource ToolBarButtonStyle}">
+						<FontIcon FontSize="18" Glyph="&#xE80F;" />
+					</Button>
+				</Grid>
+			</StackPanel>
+
+			<StackPanel Grid.Row="1" Spacing="4">
+				<!-- サイドバーの折り畳み・開き直しのトグル。ペインを選ぶ上のグループとは種類が違うユーティリティのため、こちらの道具置き場に置く。アイコンの矢印は、押したあとに左のサイドバーが動く向き(表示中なら左へ引っ込む、非表示なら右へ張り出す)を指す。 -->
+				<Button
+					x:Uid="ToolBarSidebarButton"
+					Click="ToolBarSidebar_Click"
+					Style="{StaticResource ToolBarButtonStyle}">
+					<FontIcon FontSize="18" Glyph="{x:Bind local:MainPage.SidebarToggleGlyph(ViewModel.IsSidebarVisible), Mode=OneWay}" />
+				</Button>
+				<Button
+					x:Uid="ToolBarSettingsButton"
+					Click="ToolBarSettings_Click"
+					Style="{StaticResource ToolBarButtonStyle}">
+					<FontIcon FontSize="18" Glyph="&#xE713;" />
+				</Button>
+			</StackPanel>
+		</Grid>
+
+		<!-- アドレスバー行: ウィンドウ全幅を占め、戻る・進む・上へボタン、パンくず、現在地をお気に入りへ追加するボタンを並べる。どのボタンを出すかは右クリックメニューで選べる。行の余白でも右クリックを拾えるよう、透明の地色を敷いてヒットテストの的にする。 -->
+		<Grid
+			Grid.Row="0"
+			Grid.ColumnSpan="2"
+			Background="Transparent">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="*" />
+				<ColumnDefinition Width="Auto" />
+			</Grid.ColumnDefinitions>
+
+			<!-- この行に並べるボタンの取捨。進む・上へボタンのドロップダウンは、それぞれのボタン自体を出しているときにだけ選べる。 -->
+			<Grid.ContextFlyout>
+				<MenuFlyout>
+					<ToggleMenuFlyoutItem x:Uid="ToolBarMenuBackButton" IsChecked="{x:Bind ViewModel.ShowBackButton, Mode=TwoWay}" />
+					<ToggleMenuFlyoutItem x:Uid="ToolBarMenuForwardButton" IsChecked="{x:Bind ViewModel.ShowForwardButton, Mode=TwoWay}" />
+					<ToggleMenuFlyoutItem
+						x:Uid="ToolBarMenuForwardDropDown"
+						IsChecked="{x:Bind ViewModel.ShowForwardDropDown, Mode=TwoWay}"
+						IsEnabled="{x:Bind ViewModel.ShowForwardButton, Mode=OneWay}" />
+					<ToggleMenuFlyoutItem x:Uid="ToolBarMenuUpButton" IsChecked="{x:Bind ViewModel.ShowUpButton, Mode=TwoWay}" />
+					<ToggleMenuFlyoutItem
+						x:Uid="ToolBarMenuUpDropDown"
+						IsChecked="{x:Bind ViewModel.ShowUpDropDown, Mode=TwoWay}"
+						IsEnabled="{x:Bind ViewModel.ShowUpButton, Mode=OneWay}" />
+					<ToggleMenuFlyoutItem x:Uid="ToolBarMenuFavoriteButton" IsChecked="{x:Bind ViewModel.ShowFavoriteButton, Mode=TwoWay}" />
+				</MenuFlyout>
+			</Grid.ContextFlyout>
+
+			<!-- 戻る: 本体を押すと直前にいたフォルダーへ移る。右端の ∨ を押すと戻れる足取りの一覧が開き、選んだフォルダーまで一気に遡れる。辿れる先が無いときは押せない。一覧は開くたびに組み立てるため、項目は Opening で入れ替える。 -->
+			<SplitButton
+				Grid.Column="0"
+				Height="36"
+				Margin="8,8,0,4"
+				VerticalAlignment="Stretch"
+				x:Uid="NavigateBackButton"
+				Style="{StaticResource NavSplitButtonStyle}"
+				Click="NavigateBack_Click"
+				IsEnabled="{x:Bind ViewModel.CanGoBack, Mode=OneWay}"
+				Visibility="{x:Bind local:MainPage.ToVisibility(ViewModel.ShowBackButton), Mode=OneWay}">
+				<FontIcon FontSize="16" Glyph="&#xE72B;" />
+				<SplitButton.Flyout>
+					<MenuFlyout x:Name="BackHistoryFlyout" Opening="BackHistoryFlyout_Opening" Placement="BottomEdgeAlignedLeft" />
+				</SplitButton.Flyout>
+			</SplitButton>
+
+			<!-- 進む(ドロップダウン付き): 本体を押すと戻る操作で離れたフォルダーへ移り直す。右端の ∨ を押すと進める足取りの一覧が開き、選んだフォルダーまで一気に進める。辿れる先が無いときは押せない。ドロップダウンを添えない設定のときは、代わりに隣のボタンが出る。 -->
+			<SplitButton
+				Grid.Column="1"
+				Height="36"
+				Margin="4,8,0,4"
+				VerticalAlignment="Stretch"
+				x:Uid="NavigateForwardButton"
+				Style="{StaticResource NavSplitButtonStyle}"
+				Click="NavigateForward_Click"
+				IsEnabled="{x:Bind ViewModel.CanGoForward, Mode=OneWay}"
+				Visibility="{x:Bind local:MainPage.SplitButtonVisibility(ViewModel.ShowForwardButton, ViewModel.ShowForwardDropDown), Mode=OneWay}">
+				<FontIcon FontSize="16" Glyph="&#xE72A;" />
+				<SplitButton.Flyout>
+					<MenuFlyout x:Name="ForwardHistoryFlyout" Opening="ForwardHistoryFlyout_Opening" Placement="BottomEdgeAlignedLeft" />
+				</SplitButton.Flyout>
+			</SplitButton>
+
+			<!-- 進む(ドロップダウン無し): 足取りの一覧を添えない設定のときに、ドロップダウン付きのものと入れ替わりで出る。押したときの動きは同じ。同じ桁を占めるが、いずれか一方だけが表示される。 -->
+			<Button
+				Grid.Column="1"
+				Height="36"
+				Margin="4,8,0,4"
+				Padding="10,0"
+				VerticalAlignment="Stretch"
+				x:Uid="NavigateForwardButton"
+				Click="NavigateForwardPlain_Click"
+				IsEnabled="{x:Bind ViewModel.CanGoForward, Mode=OneWay}"
+				Visibility="{x:Bind local:MainPage.PlainButtonVisibility(ViewModel.ShowForwardButton, ViewModel.ShowForwardDropDown), Mode=OneWay}">
+				<FontIcon FontSize="16" Glyph="&#xE72A;" />
+			</Button>
+
+			<!-- 上へ(ドロップダウン付き): 本体を押すと親フォルダーへ移る。右端の ∨ を押すと現在地からルートまでの上位フォルダーの一覧が開き、選んだ階層まで一気に遡れる。ドライブのルートなど親が無いときは押せない。一覧は現在地に応じて変わるため、項目は Opening で入れ替える。ドロップダウンを添えない設定のときは、代わりに隣のボタンが出る。 -->
+			<SplitButton
+				Grid.Column="2"
+				Height="36"
+				Margin="4,8,0,4"
+				VerticalAlignment="Stretch"
+				x:Uid="NavigateUpButton"
+				Style="{StaticResource NavSplitButtonStyle}"
+				Click="NavigateUp_Click"
+				IsEnabled="{x:Bind ViewModel.CanGoUp, Mode=OneWay}"
+				Visibility="{x:Bind local:MainPage.SplitButtonVisibility(ViewModel.ShowUpButton, ViewModel.ShowUpDropDown), Mode=OneWay}">
+				<FontIcon FontSize="16" Glyph="&#xE74A;" />
+				<SplitButton.Flyout>
+					<MenuFlyout x:Name="UpAncestorsFlyout" Opening="UpAncestorsFlyout_Opening" Placement="BottomEdgeAlignedLeft" />
+				</SplitButton.Flyout>
+			</SplitButton>
+
+			<!-- 上へ(ドロップダウン無し): 上位フォルダーの一覧を添えない設定のときに、ドロップダウン付きのものと入れ替わりで出る。押したときの動きは同じ。同じ桁を占めるが、いずれか一方だけが表示される。 -->
+			<Button
+				Grid.Column="2"
+				Height="36"
+				Margin="4,8,0,4"
+				Padding="10,0"
+				VerticalAlignment="Stretch"
+				x:Uid="NavigateUpButton"
+				Click="NavigateUpPlain_Click"
+				IsEnabled="{x:Bind ViewModel.CanGoUp, Mode=OneWay}"
+				Visibility="{x:Bind local:MainPage.PlainButtonVisibility(ViewModel.ShowUpButton, ViewModel.ShowUpDropDown), Mode=OneWay}">
+				<FontIcon FontSize="16" Glyph="&#xE74A;" />
+			</Button>
+
+			<!-- アドレスバー: 現在地をパンくずで示し、手入力での移動も受ける -->
+			<controls:AddressBar
+				x:Name="AddressBarControl"
+				Grid.Column="3"
+				Margin="4,8,4,4"
+				CurrentPath="{x:Bind ViewModel.CurrentPath, Mode=OneWay}"
+				NavigationRequested="AddressBar_NavigationRequested"
+				Segments="{x:Bind ViewModel.PathSegments}" />
+
+			<!-- 現在地のお気に入り登録を切り替える。未登録なら白星で追加、登録済みなら黒星で削除を表す。 -->
+			<Button
+				Grid.Column="4"
+				Height="36"
+				Margin="0,8,8,4"
+				Padding="10,0"
+				VerticalAlignment="Stretch"
+				Click="ToggleFavorite_Click"
+				ToolTipService.ToolTip="{x:Bind local:MainPage.FavoriteToolTip(ViewModel.IsCurrentPathFavorite), Mode=OneWay}"
+				Visibility="{x:Bind local:MainPage.ToVisibility(ViewModel.ShowFavoriteButton), Mode=OneWay}">
+				<FontIcon FontSize="16" Glyph="{x:Bind local:MainPage.FavoriteGlyph(ViewModel.IsCurrentPathFavorite), Mode=OneWay}" />
+			</Button>
+		</Grid>
+
+		<!-- 下段の本体領域: サイドバーと客領域を横に並べる -->
+		<Grid Grid.Row="1" Grid.Column="1">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition x:Name="SidebarColumn" Width="280" MinWidth="180" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="*" MinWidth="360" />
+			</Grid.ColumnDefinitions>
+
+			<!-- サイドバー: ツールバーの選択に応じてフォルダーツリー・お気に入り・履歴・場所のペインを切り替える。ナビゲーション面として Mica の地にそのまま載せ、客領域との区切りは客領域カードの左縁が担う -->
+			<Grid
+				x:Name="SidebarPanel"
+				Grid.Column="0"
+				SizeChanged="SidebarPanel_SizeChanged">
+
+				<!-- フォルダーツリーのペイン -->
+				<Grid x:Name="TreePane">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+
+					<TextBlock
+						x:Uid="TreePaneHeader"
+						Grid.Row="0"
+						Margin="12,12,12,8"
+						Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+					<TreeView
+						x:Name="DirectoryTree"
+						Grid.Row="1"
+						Margin="4,0"
+						Expanding="DirectoryTree_Expanding"
+						ItemInvoked="DirectoryTree_ItemInvoked"
+						ItemsSource="{x:Bind ViewModel.RootItems}"
+						SelectionMode="Single">
+						<TreeView.ItemTemplate>
+							<DataTemplate x:DataType="vm:DirectoryNodeViewModel">
+								<TreeViewItem
+									IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
+									ItemsSource="{x:Bind Children}">
+									<StackPanel
+										Opacity="{x:Bind local:MainPage.HiddenOpacity(IsHidden)}"
+										Orientation="Horizontal"
+										Spacing="8">
+										<StackPanel.ContextFlyout>
+											<MenuFlyout Opening="TreeItemMenu_Opening">
+												<MenuFlyoutItem
+														x:Uid="MenuOpenInExplorer"
+														Click="TreeItem_OpenInExplorer_Click"
+														Tag="explorer">
+													<MenuFlyoutItem.Icon>
+														<FontIcon Glyph="&#xE838;" />
+													</MenuFlyoutItem.Icon>
+												</MenuFlyoutItem>
+												<MenuFlyoutItem
+														x:Uid="MenuOpenInTerminal"
+														Click="TreeItem_OpenInTerminal_Click"
+														Tag="terminal">
+													<MenuFlyoutItem.Icon>
+														<FontIcon Glyph="&#xE756;" />
+													</MenuFlyoutItem.Icon>
+												</MenuFlyoutItem>
+												<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+												<MenuFlyoutSubItem x:Uid="MenuOpenWith" Tag="openWith">
+													<MenuFlyoutSubItem.Icon>
+														<FontIcon Glyph="&#xE7AC;" />
+													</MenuFlyoutSubItem.Icon>
+												</MenuFlyoutSubItem>
+												<MenuFlyoutItem x:Uid="MenuCopyPath" Click="TreeItem_CopyPath_Click">
+													<MenuFlyoutItem.Icon>
+														<FontIcon Glyph="&#xE8C8;" />
+													</MenuFlyoutItem.Icon>
+												</MenuFlyoutItem>
+												<MenuFlyoutSeparator />
+												<MenuFlyoutItem
+													x:Uid="MenuAddFavorite"
+													Click="TreeItem_AddFavorite_Click"
+													Tag="addFavorite">
+													<MenuFlyoutItem.Icon>
+														<FontIcon Glyph="&#xE734;" />
+													</MenuFlyoutItem.Icon>
+												</MenuFlyoutItem>
+											</MenuFlyout>
+										</StackPanel.ContextFlyout>
+										<FontIcon FontSize="16" Glyph="&#xE8B7;" />
+										<TextBlock VerticalAlignment="Center" Text="{x:Bind Name}" />
+									</StackPanel>
+								</TreeViewItem>
+							</DataTemplate>
+						</TreeView.ItemTemplate>
+					</TreeView>
+				</Grid>
+
+				<!-- お気に入りのペイン: 既定では非表示。ツールバーのお気に入りで切り替える。 -->
+				<Grid x:Name="FavoritesPane" Visibility="Collapsed">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+
+					<!-- 見出し行: 右端のトグルで一覧とツリーの表示を切り替える -->
+					<Grid Grid.Row="0" Margin="12,8,12,4">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+
+						<TextBlock
+							x:Uid="FavoritesPaneHeader"
+							VerticalAlignment="Center"
+							Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+						<ToggleButton
+							x:Uid="FavoritesTreeToggle"
+							Grid.Column="1"
+							Padding="6,4"
+							Click="FavoritesTreeToggle_Click"
+							IsChecked="{x:Bind ViewModel.ShowFavoritesTree, Mode=OneWay}">
+							<FontIcon FontSize="14" Glyph="&#xED41;" />
+						</ToggleButton>
+					</Grid>
+
+					<ListView
+						x:Name="FavoritesList"
+						Grid.Row="1"
+						Margin="4,0"
+						IsItemClickEnabled="True"
+						ItemClick="FavoritesList_ItemClick"
+						ItemsSource="{x:Bind ViewModel.Favorites}"
+						SelectionMode="Single"
+						Visibility="{x:Bind local:MainPage.CollapsedWhen(ViewModel.ShowFavoritesTree), Mode=OneWay}">
+						<ListView.ItemTemplate>
+							<DataTemplate x:DataType="models:FavoriteItem">
+								<StackPanel
+									Orientation="Horizontal"
+									Padding="0,2"
+									Spacing="8"
+									ToolTipService.ToolTip="{x:Bind FullPath}">
+									<StackPanel.ContextFlyout>
+										<MenuFlyout Opening="FavoriteMenu_Opening">
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInExplorer"
+													Click="Favorite_OpenInExplorer_Click"
+													Tag="explorer">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE838;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInTerminal"
+													Click="Favorite_OpenInTerminal_Click"
+													Tag="terminal">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE756;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+											<MenuFlyoutSubItem x:Uid="MenuOpenWith" Tag="openWith">
+												<MenuFlyoutSubItem.Icon>
+													<FontIcon Glyph="&#xE7AC;" />
+												</MenuFlyoutSubItem.Icon>
+											</MenuFlyoutSubItem>
+											<MenuFlyoutItem x:Uid="MenuCopyPath" Click="Favorite_CopyPath_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutSeparator />
+											<MenuFlyoutItem x:Uid="MenuRemoveFavorite" Click="Favorite_Remove_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE74D;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+										</MenuFlyout>
+									</StackPanel.ContextFlyout>
+									<FontIcon FontSize="16" Glyph="&#xE8B7;" />
+									<TextBlock VerticalAlignment="Center" Text="{x:Bind Name}" />
+								</StackPanel>
+							</DataTemplate>
+						</ListView.ItemTemplate>
+					</ListView>
+
+					<!-- お気に入りのツリー表示: 登録されたパスの階層関係から導いた木を出す。薄い行は複数のお気に入りが枝分かれする共通の親フォルダーを表すまとめノードで、移動先としては扱わない。木は常に全展開で固定し、うっかり畳んでお気に入りを見失う事故を防ぐため畳む操作を受け付けず、押せないシェブロンは行の実体化時に場所ごと隠す。木は ItemsSource ではなくコードビハインドで TreeViewNode として組み上げて RootNodes へ渡す。 -->
+					<TreeView
+						x:Name="FavoritesTree"
+						Grid.Row="1"
+						Margin="4,0"
+						Background="Transparent"
+						Collapsed="FavoritesTree_Collapsed"
+						ItemInvoked="FavoritesTree_ItemInvoked"
+						SelectionMode="Single"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.ShowFavoritesTree), Mode=OneWay}">
+						<TreeView.ItemTemplate>
+							<!-- RootNodes 駆動のため、テンプレートの対象は TreeViewNode。お気に入りの中身(表示名やパス)は Content から取り出す。 -->
+							<DataTemplate x:DataType="TreeViewNode">
+								<StackPanel
+									Loaded="FavoriteRow_Loaded"
+									Opacity="{x:Bind local:MainPage.FavoriteNodeOpacity(Content)}"
+									Orientation="Horizontal"
+									Spacing="8"
+									ToolTipService.ToolTip="{x:Bind ((vm:FavoriteNodeViewModel)Content).FullPath}">
+									<StackPanel.ContextFlyout>
+										<MenuFlyout Opening="FavoriteTreeMenu_Opening">
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInExplorer"
+													Click="FavoriteTree_OpenInExplorer_Click"
+													Tag="explorer">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE838;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInTerminal"
+													Click="FavoriteTree_OpenInTerminal_Click"
+													Tag="terminal">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE756;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+											<MenuFlyoutSubItem x:Uid="MenuOpenWith" Tag="openWith">
+												<MenuFlyoutSubItem.Icon>
+													<FontIcon Glyph="&#xE7AC;" />
+												</MenuFlyoutSubItem.Icon>
+											</MenuFlyoutSubItem>
+											<MenuFlyoutItem x:Uid="MenuCopyPath" Click="FavoriteTree_CopyPath_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<!-- お気に入りから削除は登録済みのノードだけの操作のため、まとめノードでは区切りごと隠す。出し入れはメニューを開く際に行う。 -->
+											<MenuFlyoutSeparator Tag="removeFavoriteSeparator" />
+											<MenuFlyoutItem
+													x:Uid="MenuRemoveFavorite"
+													Click="FavoriteTree_Remove_Click"
+													Tag="removeFavorite">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE74D;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+										</MenuFlyout>
+									</StackPanel.ContextFlyout>
+									<FontIcon FontSize="16" Glyph="&#xE8B7;" />
+									<TextBlock VerticalAlignment="Center" Text="{x:Bind ((vm:FavoriteNodeViewModel)Content).Name}" />
+								</StackPanel>
+							</DataTemplate>
+						</TreeView.ItemTemplate>
+					</TreeView>
+				</Grid>
+
+				<!-- 履歴のペイン: 既定では非表示。ツールバーの履歴で切り替える。新しい順に並ぶ。 -->
+				<Grid x:Name="HistoryPane" Visibility="Collapsed">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+
+					<TextBlock
+						x:Uid="HistoryPaneHeader"
+						Grid.Row="0"
+						Margin="12,12,12,8"
+						Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+					<ListView
+						x:Name="HistoryList"
+						Grid.Row="1"
+						Margin="4,0"
+						IsItemClickEnabled="True"
+						ItemClick="HistoryList_ItemClick"
+						ItemsSource="{x:Bind ViewModel.History}"
+						SelectionMode="None">
+						<ListView.ItemTemplate>
+							<DataTemplate x:DataType="models:HistoryItem">
+								<StackPanel
+									Orientation="Horizontal"
+									Padding="0,2"
+									Spacing="8"
+									ToolTipService.ToolTip="{x:Bind FullPath}">
+									<StackPanel.ContextFlyout>
+										<MenuFlyout Opening="HistoryMenu_Opening">
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInExplorer"
+													Click="History_OpenInExplorer_Click"
+													Tag="explorer">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE838;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInTerminal"
+													Click="History_OpenInTerminal_Click"
+													Tag="terminal">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE756;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+											<MenuFlyoutSubItem x:Uid="MenuOpenWith" Tag="openWith">
+												<MenuFlyoutSubItem.Icon>
+													<FontIcon Glyph="&#xE7AC;" />
+												</MenuFlyoutSubItem.Icon>
+											</MenuFlyoutSubItem>
+											<MenuFlyoutItem x:Uid="MenuCopyPath" Click="History_CopyPath_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutSeparator />
+											<MenuFlyoutItem x:Uid="MenuAddFavorite" Click="History_AddFavorite_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE734;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem x:Uid="MenuRemoveHistory" Click="History_Remove_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE74D;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+										</MenuFlyout>
+									</StackPanel.ContextFlyout>
+									<FontIcon FontSize="16" Glyph="&#xE8B7;" />
+									<TextBlock VerticalAlignment="Center" Text="{x:Bind Name}" />
+								</StackPanel>
+							</DataTemplate>
+						</ListView.ItemTemplate>
+					</ListView>
+				</Grid>
+
+				<!-- 場所のペイン: 既定では非表示。ツールバーの場所で切り替える。OS があらかじめ用意しているフォルダーを並べる。 -->
+				<Grid x:Name="PlacesPane" Visibility="Collapsed">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+
+					<TextBlock
+						x:Uid="PlacesPaneHeader"
+						Grid.Row="0"
+						Margin="12,12,12,8"
+						Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+					<ListView
+						x:Name="PlacesList"
+						Grid.Row="1"
+						Margin="4,0"
+						IsItemClickEnabled="True"
+						ItemClick="PlacesList_ItemClick"
+						ItemsSource="{x:Bind ViewModel.Places}"
+						SelectionMode="None">
+						<ListView.ItemTemplate>
+							<DataTemplate x:DataType="models:PlaceItem">
+								<StackPanel
+									Orientation="Horizontal"
+									Padding="0,2"
+									Spacing="8"
+									ToolTipService.ToolTip="{x:Bind FullPath}">
+									<StackPanel.ContextFlyout>
+										<MenuFlyout Opening="PlaceMenu_Opening">
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInExplorer"
+													Click="Place_OpenInExplorer_Click"
+													Tag="explorer">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE838;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
+													x:Uid="MenuOpenInTerminal"
+													Click="Place_OpenInTerminal_Click"
+													Tag="terminal">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE756;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+											<MenuFlyoutSubItem x:Uid="MenuOpenWith" Tag="openWith">
+												<MenuFlyoutSubItem.Icon>
+													<FontIcon Glyph="&#xE7AC;" />
+												</MenuFlyoutSubItem.Icon>
+											</MenuFlyoutSubItem>
+											<MenuFlyoutItem
+											x:Uid="MenuCopyPath"
+											Click="Place_CopyPath_Click"
+											Tag="copyPath">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutSeparator />
+											<MenuFlyoutItem x:Uid="MenuAddFavorite" Click="Place_AddFavorite_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE734;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+										</MenuFlyout>
+									</StackPanel.ContextFlyout>
+									<controls:PlaceIcon VerticalAlignment="Center" FullPath="{x:Bind FullPath}" />
+									<TextBlock VerticalAlignment="Center" Text="{x:Bind Name}" />
+								</StackPanel>
+							</DataTemplate>
+						</ListView.ItemTemplate>
+					</ListView>
+				</Grid>
+			</Grid>
+
+			<!-- サイドバーと客領域の境界。ドラッグで左右の配分を変える。サイドバー列は絶対幅、客領域は残りを占める * のため、つまみはサイドバー列の幅を増減し、客領域がその差を吸収する。両列の MinWidth が縮み下限を担う。透明の帯を掴み代とし、見た目の区切りは客領域カードの左縁が担う。サイドバーを畳んでいるあいだは 0 幅の列の縁を掴めないよう隠す。 -->
+			<tkcontrols:GridSplitter
+				x:Name="SidebarSplitter"
+				Grid.Column="1"
+				Width="11"
+				HorizontalAlignment="Center"
+				Background="Transparent"
+				IsThumbVisible="False"
+				ResizeBehavior="PreviousAndNext"
+				ResizeDirection="Columns" />
+
+			<!-- クライアント領域: 主内容を載せるコンテンツ層。Mica の地の上に LayerFill のカードとして浮かべ、左上の角だけ丸めて左辺と上辺を縁取る(右辺と下辺はウィンドウ縁に接するため縁取らない)。リポジトリではコミットログとファイル一覧をタブで切り替え、非リポジトリではファイル一覧のみを表示する。最下部のステータスバーはこの列の内側に置くため、横方向にサイドバーの下へは回り込まない。 -->
+			<Grid
+				Grid.Column="2"
+				Background="{ThemeResource LayerFillColorDefaultBrush}"
+				BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+				BorderThickness="1,1,0,0"
+				CornerRadius="8,0,0,0">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="Auto" />
+					<RowDefinition Height="*" />
+					<RowDefinition Height="Auto" />
+				</Grid.RowDefinitions>
+
+				<!-- タブ行: 左にビュー切替タブ、右に共用ツールバー。共用ツールバーは、現在地のフォルダーを外部アプリで開く、表示中のタブに依らない操作を担う。 -->
+				<Grid Grid.Row="0" Margin="12,8,12,4">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="Auto" />
+					</Grid.ColumnDefinitions>
+
+					<!-- 左: ビュー切替タブと、現在地がサブモジュールであるときの案内。 -->
+					<StackPanel
+						Grid.Column="0"
+						VerticalAlignment="Center"
+						Orientation="Horizontal"
+						Spacing="12">
+						<!-- ビュー切替タブ。フォルダーの種類によらず常に表示し、選択の制御はコード側で行う。 -->
+						<SelectorBar
+							x:Name="ViewSelectorBar"
+							VerticalAlignment="Center"
+							SelectionChanged="ViewSelectorBar_SelectionChanged">
+							<SelectorBarItem x:Uid="LogSelectorItem" x:Name="LogSelectorItem" />
+							<SelectorBarItem x:Uid="FilesSelectorItem" x:Name="FilesSelectorItem" />
+						</SelectorBar>
+
+						<!-- サブモジュール案内: 現在地のリポジトリが別リポジトリのサブモジュールであるとき、親リポジトリ名を添えてその従属を示す。印はパンくずのサブモジュール印と同じ「枠で囲んだ枝形」で揃え、詳細(親の所在と親リポジトリ内のパス)はツールチップで示す。 -->
+						<StackPanel
+							VerticalAlignment="Center"
+							Orientation="Horizontal"
+							Spacing="6"
+							ToolTipService.ToolTip="{x:Bind ViewModel.SubmoduleBannerTooltip, Mode=OneWay}"
+							Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.IsSubmodule), Mode=OneWay}">
+							<Border
+								Width="12"
+								Height="12"
+								VerticalAlignment="Center"
+								BorderBrush="{ThemeResource TextFillColorSecondaryBrush}"
+								BorderThickness="1"
+								CornerRadius="3">
+								<Viewbox
+									Width="8"
+									Height="8"
+									HorizontalAlignment="Center"
+									VerticalAlignment="Center">
+									<Path
+										Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+										Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+								</Viewbox>
+							</Border>
+							<TextBlock
+								VerticalAlignment="Center"
+								Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+								Style="{StaticResource CaptionTextBlockStyle}"
+								Text="{x:Bind ViewModel.SubmoduleBannerText, Mode=OneWay}" />
+						</StackPanel>
+					</StackPanel>
+
+					<!-- 共用ツールバー: 現在地に対する、コミットログ・ファイルのどちらを見ていても同じ意味を持つ操作だけを置く。エクスプローラーとターミナルは開く頻度が高いため単独のボタンで置き、それ以外のアプリは「アプリで開く」に束ねる。 -->
+					<StackPanel
+						Grid.Column="1"
+						VerticalAlignment="Center"
+						Orientation="Horizontal"
+						Spacing="2">
+						<!-- 参照ピッカー: 現在の枝(HEAD)の名前を掲げ、押すとブランチ・タグを検索して選べるフライアウトを開く。選んだ参照の指すコミットへコミットログを移す入口のため、コミットログを見ているときだけ現れ、非リポジトリのフォルダーでは開く対象が無いため押せなくする。表示の出し分けは、畳まれている間に無効化されたときの見た目の立て直しと組で行う必要があるため、束縛ではなく ApplyActiveView が担う。隣のボタンと寸法・見た目を揃える(DropDownButton の既定スタイルは資源キーとして引けず BasedOn の土台にできないため、Style を当てずに寸法と地色を直に与える)。 -->
+						<DropDownButton
+							x:Name="RefPickerButton"
+							Height="32"
+							MinWidth="0"
+							Padding="10,0"
+							Background="Transparent"
+							BorderThickness="0"
+							x:Uid="RefPickerButton"
+							IsEnabled="{x:Bind ViewModel.IsRepository, Mode=OneWay}"
+							Visibility="Collapsed">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<!-- 枝形のアイコンは、色を直に塗る Path ではなく Foreground を継承する PathIcon で描く。ボタンの無効時に、文字や隣のボタンのアイコンと同じ色へ沈ませるため。 -->
+								<Viewbox
+									Width="14"
+									Height="14"
+									VerticalAlignment="Center">
+									<PathIcon Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" />
+								</Viewbox>
+								<TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.HeadName, Mode=OneWay}" />
+								<!-- 上流との進み・遅れの印。上流を持つブランチで進みか遅れがあるときだけ、ブランチ名に「↑2 ↓3」の形で添える。 -->
+								<TextBlock
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Text="{x:Bind ViewModel.UpstreamMarkText, Mode=OneWay}"
+									ToolTipService.ToolTip="{x:Bind ViewModel.UpstreamTooltip, Mode=OneWay}"
+									Visibility="{x:Bind ViewModel.HasUpstreamMark, Mode=OneWay}" />
+							</StackPanel>
+							<DropDownButton.Flyout>
+								<!-- ブランチ・タグの一覧を検索ボックス付きで見せるフライアウト。数千件のタグでも扱えるよう、メニューではなく仮想化の効く ListView で並べる。開くたびに検索語を消して現在地の参照を読み直す。中身を端まで使えるよう、器の余白は消して内側で余白を取る。 -->
+								<Flyout
+									x:Name="RefPickerFlyout"
+									Opened="RefPickerFlyout_Opened"
+									Opening="RefPickerFlyout_Opening"
+									Placement="BottomEdgeAlignedLeft">
+									<Flyout.FlyoutPresenterStyle>
+										<Style TargetType="FlyoutPresenter">
+											<Setter Property="Padding" Value="0" />
+											<Setter Property="MaxWidth" Value="400" />
+											<Setter Property="MaxHeight" Value="520" />
+											<Setter Property="CornerRadius" Value="8" />
+										</Style>
+									</Flyout.FlyoutPresenterStyle>
+
+									<Grid Width="340">
+										<Grid.RowDefinitions>
+											<RowDefinition Height="Auto" />
+											<RowDefinition Height="*" />
+										</Grid.RowDefinitions>
+
+										<!-- 参照名の絞り込み検索。入力に応じて下の一覧をヒットした参照だけへ絞り込む。検索アイコンとクリアボタンを備えた AutoSuggestBox を用いるが、候補は出さず絞り込み専用に使う。Enter で絞り込みの先頭の参照へ跳べる。 -->
+										<AutoSuggestBox
+											x:Uid="RefSearchBox"
+											x:Name="RefSearchBox"
+											Grid.Row="0"
+											Margin="12,12,12,8"
+											QueryIcon="Find"
+											QuerySubmitted="RefSearchBox_QuerySubmitted"
+											TextChanged="RefSearchBox_TextChanged" />
+
+										<!-- 参照の一覧本体。ブランチ・リモート・タグの見出し付きグループで並べ、クリックでその参照の指すコミットへ跳ぶ。高さに上限を与え、仮想化を効かせたまま一覧側をスクロールさせる。 -->
+										<ListView
+											x:Name="RefsView"
+											Grid.Row="1"
+											MaxHeight="400"
+											Padding="0,0,0,8"
+											IsItemClickEnabled="True"
+											ItemClick="RefsView_ItemClick"
+											ItemTemplateSelector="{StaticResource RefItemTemplateSelector}"
+											SelectionMode="None">
+											<ListView.ItemContainerStyle>
+												<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+													<Setter Property="Padding" Value="12,0" />
+													<Setter Property="MinHeight" Value="0" />
+													<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+												</Style>
+											</ListView.ItemContainerStyle>
+											<ListView.GroupStyle>
+												<GroupStyle HeaderContainerStyle="{StaticResource CommitGroupHeaderContainerStyle}">
+													<GroupStyle.HeaderTemplate>
+														<!-- グループ見出し。DataContext はグループ本体(RefGroup)。GroupStyle.HeaderTemplate では x:Bind を使えないため Binding で見出しと件数を示す。 -->
+														<DataTemplate>
+															<StackPanel
+																Margin="12,10,12,4"
+																Orientation="Horizontal"
+																Spacing="8">
+																<TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding Title}" />
+																<TextBlock
+																	VerticalAlignment="Center"
+																	Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+																	Style="{StaticResource CaptionTextBlockStyle}"
+																	Text="{Binding CountText}" />
+															</StackPanel>
+														</DataTemplate>
+													</GroupStyle.HeaderTemplate>
+												</GroupStyle>
+											</ListView.GroupStyle>
+										</ListView>
+
+										<!-- 1 件も該当しないときの案内。絞り込みで全滅したときや参照の無いリポジトリで、一覧の代わりに出す。 -->
+										<TextBlock
+											x:Uid="RefListEmptyText"
+											Grid.Row="1"
+											Margin="12,4,12,12"
+											HorizontalAlignment="Center"
+											VerticalAlignment="Top"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Style="{StaticResource CaptionTextBlockStyle}"
+											Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.RefListEmpty), Mode=OneWay}" />
+									</Grid>
+								</Flyout>
+							</DropDownButton.Flyout>
+						</DropDownButton>
+						<!-- 上流の取り込み: 上流(追跡先のリモート追跡枝)が現在のブランチより進んでいるときだけ現れ、押すとファストフォワードか、衝突しないと確かめられたマージで取り込む。表示の要否はビューと上流の状態の両方から束縛で決まるため、参照ピッカーと違いコードビハインドでは出し入れしない。 -->
+						<Button
+							Click="MergeUpstream_Click"
+							Style="{StaticResource CommandBarButtonStyle}"
+							ToolTipService.ToolTip="{x:Bind ViewModel.MergeUpstreamTooltip, Mode=OneWay}"
+							Visibility="{x:Bind ViewModel.ShowMergeUpstream, Mode=OneWay}">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<FontIcon FontSize="16" Glyph="&#xE896;" />
+								<TextBlock x:Uid="MergeUpstreamLabel" VerticalAlignment="Center" />
+							</StackPanel>
+						</Button>
+						<!-- 関連リポジトリピッカー: 現在地リポジトリから見た別のリポジトリ(サブモジュール・リモート)への扉。サブモジュールを選ぶとそのフォルダーへ移動して自動検出に委ね、リモートを選ぶと接続先をブラウザーで開く。ログ内を跳ぶ参照ピッカーとはクリックの意味が異なるため、窓を分けて隣に置く。参照ピッカーと同じくコミットログを見ているときだけ現れ(出し分けは同じ理由で ApplyActiveView が担う)、非リポジトリのフォルダーでは押せなくし、寸法・見た目も揃える。 -->
+						<DropDownButton
+							x:Name="RelatedPickerButton"
+							Height="32"
+							MinWidth="0"
+							Padding="10,0"
+							Background="Transparent"
+							BorderThickness="0"
+							x:Uid="RelatedPickerButton"
+							IsEnabled="{x:Bind ViewModel.IsRepository, Mode=OneWay}"
+							Visibility="Collapsed">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<FontIcon
+									VerticalAlignment="Center"
+									FontSize="16"
+									Glyph="&#xE71B;" />
+								<TextBlock x:Uid="RelatedPickerLabel" VerticalAlignment="Center" />
+							</StackPanel>
+							<DropDownButton.Flyout>
+								<!-- サブモジュールとリモートを見出し付きで並べるフライアウト。件数が少ないため検索は持たず、開くたびに現在地のものを読み直す。中身を端まで使えるよう、器の余白は消して内側で余白を取る。 -->
+								<Flyout
+									x:Name="RelatedPickerFlyout"
+									Opening="RelatedPickerFlyout_Opening"
+									Placement="BottomEdgeAlignedLeft">
+									<Flyout.FlyoutPresenterStyle>
+										<Style TargetType="FlyoutPresenter">
+											<Setter Property="Padding" Value="0" />
+											<Setter Property="MaxWidth" Value="420" />
+											<Setter Property="MaxHeight" Value="520" />
+											<Setter Property="CornerRadius" Value="8" />
+										</Style>
+									</Flyout.FlyoutPresenterStyle>
+
+									<Grid Width="360">
+										<!-- 一覧本体。サブモジュール・リモートの見出し付きグループで並べ、クリックでその項目の指す先へ移る。高さに上限を与え、仮想化を効かせたまま一覧側をスクロールさせる。 -->
+										<ListView
+											x:Name="RelatedReposView"
+											MaxHeight="440"
+											Padding="0,4,0,8"
+											IsItemClickEnabled="True"
+											ItemClick="RelatedReposView_ItemClick"
+											ItemTemplate="{StaticResource RelatedRepoRowTemplate}"
+											SelectionMode="None">
+											<ListView.ItemContainerStyle>
+												<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+													<Setter Property="Padding" Value="12,0" />
+													<Setter Property="MinHeight" Value="0" />
+													<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+												</Style>
+											</ListView.ItemContainerStyle>
+											<ListView.GroupStyle>
+												<GroupStyle HeaderContainerStyle="{StaticResource CommitGroupHeaderContainerStyle}">
+													<GroupStyle.HeaderTemplate>
+														<!-- グループ見出し。DataContext はグループ本体(RelatedRepoGroup)。GroupStyle.HeaderTemplate では x:Bind を使えないため Binding で見出しと件数を示す。 -->
+														<DataTemplate>
+															<StackPanel
+																Margin="12,10,12,4"
+																Orientation="Horizontal"
+																Spacing="8">
+																<TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding Title}" />
+																<TextBlock
+																	VerticalAlignment="Center"
+																	Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+																	Style="{StaticResource CaptionTextBlockStyle}"
+																	Text="{Binding CountText}" />
+															</StackPanel>
+														</DataTemplate>
+													</GroupStyle.HeaderTemplate>
+												</GroupStyle>
+											</ListView.GroupStyle>
+										</ListView>
+
+										<!-- 1 件も無いときの案内。サブモジュールもリモートも持たないリポジトリで、一覧の代わりに出す。 -->
+										<TextBlock
+											x:Uid="RelatedListEmptyText"
+											Margin="12,12"
+											HorizontalAlignment="Center"
+											VerticalAlignment="Top"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Style="{StaticResource CaptionTextBlockStyle}"
+											Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.RelatedListEmpty), Mode=OneWay}" />
+									</Grid>
+								</Flyout>
+							</DropDownButton.Flyout>
+						</DropDownButton>
+						<!-- エクスプローラー・ターミナルのボタンには、開き先アプリ自身のアイコンを掲げる。まず置き石のグリフを置き、アイコンが引けたらコードビハインドで掲げ替える。 -->
+						<Button Click="ExplorerHere_Click" Style="{StaticResource CommandBarButtonStyle}">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<Grid VerticalAlignment="Center">
+									<FontIcon
+										x:Name="ExplorerHereGlyph"
+										FontSize="16"
+										Glyph="&#xE838;" />
+									<ImageIcon
+										x:Name="ExplorerHereIcon"
+										Width="16"
+										Height="16"
+										Visibility="Collapsed" />
+								</Grid>
+								<TextBlock x:Uid="ExplorerHereLabel" VerticalAlignment="Center" />
+							</StackPanel>
+						</Button>
+						<Button
+							x:Name="TerminalHereButton"
+							Click="TerminalHere_Click"
+							Style="{StaticResource CommandBarButtonStyle}">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<Grid VerticalAlignment="Center">
+									<FontIcon
+										x:Name="TerminalHereGlyph"
+										FontSize="16"
+										Glyph="&#xE756;" />
+									<ImageIcon
+										x:Name="TerminalHereIcon"
+										Width="16"
+										Height="16"
+										Visibility="Collapsed" />
+								</Grid>
+								<TextBlock x:Uid="TerminalHereLabel" VerticalAlignment="Center" />
+							</StackPanel>
+						</Button>
+						<!-- 隣のボタンと寸法・見た目を揃える。DropDownButton の既定スタイルは資源キーとして引けず BasedOn の土台にできないため、Style を当てずに寸法と地色を直に与える。こうすることで、右端のシェブロンを描く既定のテンプレートがそのまま生きる。 -->
+						<DropDownButton
+							Height="32"
+							MinWidth="0"
+							Padding="10,0"
+							Background="Transparent"
+							BorderThickness="0">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<FontIcon
+									VerticalAlignment="Center"
+									FontSize="16"
+									Glyph="&#xE7AC;" />
+								<TextBlock x:Uid="OpenWithLabel" VerticalAlignment="Center" />
+							</StackPanel>
+							<DropDownButton.Flyout>
+								<!-- 掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+								<MenuFlyout Opening="OpenWithMenu_Opening" Placement="BottomEdgeAlignedLeft" />
+							</DropDownButton.Flyout>
+						</DropDownButton>
+					</StackPanel>
+				</Grid>
+
+				<!-- コミットログビュー: 1 行 1 コミットで表示し、列見出しのヘッダ行を上に添える。未コミットの変更があるときは、コミット一覧の先頭に見出し無しの WIP 行を同じ一覧の項目として並べる。ヘッダとリスト項目は同一の列定義・列間隔・左右余白で列位置を揃える。表示切り替えはこのまとまり単位で行うため、ヘッダとリストが一緒に出入りする。 -->
+				<Grid
+					x:Name="CommitLogView"
+					Grid.Row="1"
+					Margin="8,0,8,8"
+					Visibility="Collapsed">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+					<!-- 左にコミット一覧、右に選択中の変更ファイル一覧を並べる。中央の列は区切り線とドラッグ用のつまみを収める。右の変更ファイル一覧の列は絶対幅の可変列で、幅と下限はコード側が変更ファイル一覧の表示・非表示に合わせて出し入れする。変更ファイル一覧を畳んでいるときは幅も下限も 0 にしてコミット一覧が全幅を使う。 -->
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*" MinWidth="320" />
+						<ColumnDefinition Width="Auto" />
+						<ColumnDefinition x:Name="ChangesColumn" Width="0" />
+					</Grid.ColumnDefinitions>
+
+					<!-- 列見出し。左右の内側余白は項目コンテナの Padding と一致させ、列の間隔(12px)は各見出しの左マージン(SHA 列は器の左 Padding)で確保して行テンプレート側と一致させる。下辺の区切り線でリスト本体と分ける。リストの縦スクロールバーが幅を予約するときは、コード側で右余白へ同じ幅を足して列位置をリストと揃える。右クリックで SHA 列の表示・非表示を切り替えるメニューを出す。空欄部分でも右クリックを拾えるよう透明の地を敷く。 -->
+					<Grid
+						x:Name="CommitHeaderGrid"
+						Grid.Row="0"
+						Padding="12,6"
+						Background="Transparent"
+						BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+						BorderThickness="0,0,0,1">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="212" />
+							<ColumnDefinition Width="144" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+
+						<!-- 列の表示・非表示を切り替えるメニュー。開く際にコード側が現在の表示状態をチェックへ写す。 -->
+						<Grid.ContextFlyout>
+							<MenuFlyout Opening="CommitColumnMenu_Opening">
+								<ToggleMenuFlyoutItem
+									x:Name="CommitColumnMenuSha"
+									Click="CommitColumnMenu_Click"
+									Text="SHA" />
+							</MenuFlyout>
+						</Grid.ContextFlyout>
+
+						<!-- 行のグラフ桁と同じ幅の空き桁。以降の見出しを行の各列と同じ横位置へ揃える。 -->
+						<Border
+							Grid.Column="0"
+							Width="{Binding ColumnWidth, Source={StaticResource GraphMetrics}}" />
+						<TextBlock
+							x:Uid="CommitHeaderMessage"
+							Grid.Column="1"
+							Margin="12,0,0,0"
+							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+							Style="{StaticResource CaptionTextBlockStyle}" />
+						<TextBlock
+							x:Uid="CommitHeaderAuthor"
+							Grid.Column="2"
+							Margin="12,0,0,0"
+							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+							Style="{StaticResource CaptionTextBlockStyle}" />
+						<TextBlock
+							x:Uid="CommitHeaderDate"
+							Grid.Column="3"
+							Margin="12,0,0,0"
+							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+							Style="{StaticResource CaptionTextBlockStyle}" />
+						<Border
+							Grid.Column="4"
+							Width="84"
+							Padding="12,0,0,0"
+							Visibility="{Binding Visibility, Source={StaticResource CommitShaColumn}}">
+							<TextBlock
+								Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+								Style="{StaticResource CaptionTextBlockStyle}"
+								Text="SHA" />
+						</Border>
+					</Grid>
+
+					<!-- コミット一覧本体。未コミットの変更があるときは、先頭に見出し無しの WIP 行を同じ一覧の項目として並べ、続けて各コミットを期間ごとにグループ化して並べる。末尾には読み込み済みの範囲の終わりを示す行を置き、そこから古いコミットを読み足せるようにする。項目の左右余白はコンテナの Padding で決め、見出しの左右余白と一致させる。項目の種類(コミット/WIP/末尾の行)に応じて、テンプレートと器のスタイルを選び分ける。 -->
+					<ListView
+						x:Name="CommitsView"
+						Grid.Row="1"
+						Padding="0"
+						SelectionChanged="CommitsView_SelectionChanged"
+						SelectionMode="Single">
+						<ListView.ItemContainerStyleSelector>
+							<local:CommitLogItemContainerStyleSelector Footer="{StaticResource CommitLogFooterContainerStyle}" Row="{StaticResource CommitRowContainerStyle}" />
+						</ListView.ItemContainerStyleSelector>
+						<ListView.ItemTemplateSelector>
+							<local:CommitLogItemTemplateSelector
+								Commit="{StaticResource CommitRowTemplate}"
+								Footer="{StaticResource CommitLogFooterTemplate}"
+								WorkingTree="{StaticResource WipRowTemplate}" />
+						</ListView.ItemTemplateSelector>
+						<ListView.GroupStyle>
+							<GroupStyle HeaderContainerStyle="{StaticResource CommitGroupHeaderContainerStyle}">
+								<GroupStyle.HeaderTemplate>
+									<!-- グループ見出し。DataContext はグループ本体(CommitGroup)。GroupStyle.HeaderTemplate では x:Bind を使えないため Binding で期間ラベルと件数を示す。期間のグループ以外(WIP 行・末尾の行)は単独の行として並べるため、見出しを描かないよう畳む。下辺の区切り線で下のコミット行と分ける。 -->
+									<DataTemplate>
+										<!-- 見出しの左端に、直前の行から下りてくる通過レーンを縦線として引くグラフ桁を置く。桁の左位置と幅はコミット行と揃え、下辺の区切り線はレーンごと横断させる。 -->
+										<Border
+											Padding="12,0,0,0"
+											BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+											BorderThickness="0,0,0,1"
+											Visibility="{Binding IsHeaderless, Converter={StaticResource CollapsedWhenTrue}}">
+											<Grid ColumnSpacing="12">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="Auto" />
+													<ColumnDefinition Width="*" />
+												</Grid.ColumnDefinitions>
+												<controls:CommitGraphCell
+													Grid.Column="0"
+													Width="{Binding ColumnWidth, Source={StaticResource GraphMetrics}}"
+													VerticalAlignment="Stretch"
+													Mode="Header"
+													Lanes="{Binding GraphLanes}" />
+												<StackPanel
+													Grid.Column="1"
+													Margin="0,16,12,8"
+													Orientation="Horizontal"
+													Spacing="8">
+													<TextBlock
+														Style="{StaticResource BodyStrongTextBlockStyle}"
+														Text="{Binding Title}" />
+													<TextBlock
+														VerticalAlignment="Center"
+														Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+														Style="{StaticResource CaptionTextBlockStyle}"
+														Text="{Binding CountText}" />
+												</StackPanel>
+											</Grid>
+										</Border>
+									</DataTemplate>
+								</GroupStyle.HeaderTemplate>
+							</GroupStyle>
+						</ListView.GroupStyle>
+					</ListView>
+
+					<!-- 左右の区切り線。変更ファイル一覧を出しているときだけ現れる。ヘッダ行とリスト行の両方にまたがるよう縦に伸ばす。掴み代はこの上に重ねるつまみが担うため、当たり判定からは外す。 -->
+					<Border
+						Grid.Row="0"
+						Grid.RowSpan="2"
+						Grid.Column="1"
+						Width="1"
+						Margin="8,0"
+						Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+						IsHitTestVisible="False"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.HasSelectedChanges), Mode=OneWay}" />
+
+					<!-- コミット一覧と変更ファイル一覧の境界。ドラッグで左右の配分を変える。変更ファイル一覧の列は絶対幅、コミット一覧は残りを占める * のため、つまみは変更ファイル一覧の列幅を増減し、コミット一覧がその差を吸収する。両列の下限が縮み下限を担う。区切り線の上へ透明の帯として重ね、変更ファイル一覧を出しているときだけ現れる。 -->
+					<tkcontrols:GridSplitter
+						Grid.Row="0"
+						Grid.RowSpan="2"
+						Grid.Column="1"
+						Width="11"
+						HorizontalAlignment="Center"
+						Background="Transparent"
+						IsThumbVisible="False"
+						ResizeBehavior="PreviousAndNext"
+						ResizeDirection="Columns"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.HasSelectedChanges), Mode=OneWay}" />
+
+					<!-- 右: 選択中の項目(コミットまたは WIP 行)の変更ファイル一覧。行を選んだときだけ現れ、未選択のときは畳んでコミット一覧を全幅に使う。見出しに選択中の対象を示し、下にグループ化した変更ファイルを並べる。ヘッダ行とリスト行の両方にまたがるよう縦に伸ばす。幅は列(ChangesColumn)が持つため、ここでは固定幅を指定しない。 -->
+					<Grid
+						x:Name="ChangesPanel"
+						Grid.Row="0"
+						Grid.RowSpan="2"
+						Grid.Column="2"
+						SizeChanged="ChangesPanel_SizeChanged"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.HasSelectedChanges), Mode=OneWay}">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto" />
+							<RowDefinition Height="*" />
+							<RowDefinition Height="Auto" />
+						</Grid.RowDefinitions>
+
+						<!-- パネル見出し: 選択中の対象を示す。コミットでは件名・本文・作者・親・完全なハッシュを詳細として掲げ、WIP 行では作業ツリーの旨を一行で示す。下辺の区切り線で一覧本体と分ける。 -->
+						<Border
+							Grid.Row="0"
+							Padding="12,8"
+							BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+							BorderThickness="0,0,0,1">
+							<Grid>
+								<!-- WIP 行を選んでいるときの見出し。作業ツリーの変更に詳細は無いため一行で足りる。 -->
+								<TextBlock
+									x:Uid="WorkingTreeChangesHeader"
+									Style="{StaticResource BodyStrongTextBlockStyle}"
+									Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.IsWorkingTreeSelected), Mode=OneWay}" />
+
+								<!-- コミットを選んでいるときの詳細。上に件名と本文、下に出所の値(作者・コミッター・親・完全なハッシュ)をラベル付きで並べる。コミッターの行は作者と異なるときだけ、親の行は親を持つときだけ現れる。文字はいずれも選択してコピーできる。 -->
+								<StackPanel Spacing="8" Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.IsCommitSelected), Mode=OneWay}">
+									<!-- 件名と本文。長いメッセージで変更ファイル一覧を潰さないよう高さに上限を設け、収まらない分はここだけをスクロールさせる。下の出所の値はスクロール外に置き、メッセージの長さに依らず常に見えるようにする。 -->
+									<ScrollViewer
+										MaxHeight="160"
+										VerticalScrollBarVisibility="Auto"
+										VerticalScrollMode="Auto">
+										<StackPanel Spacing="8">
+											<TextBlock
+												IsTextSelectionEnabled="True"
+												Style="{StaticResource BodyStrongTextBlockStyle}"
+												Text="{x:Bind ViewModel.SelectedCommitDetail.Subject, Mode=OneWay}"
+												TextWrapping="Wrap" />
+											<TextBlock
+												IsTextSelectionEnabled="True"
+												Text="{x:Bind ViewModel.SelectedCommitDetail.Body, Mode=OneWay}"
+												TextWrapping="Wrap"
+												Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.SelectedCommitDetail.HasBody), Mode=OneWay}" />
+										</StackPanel>
+									</ScrollViewer>
+
+									<!-- 出所の値。ラベル列の幅を揃えて値を縦に並べる。行ごとに Grid を分けているのは、畳んだ行の隙間を残さずに詰めるため。 -->
+									<StackPanel Spacing="4">
+										<Grid ColumnSpacing="8">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="80" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<TextBlock
+												x:Uid="CommitDetailAuthorLabel"
+												Grid.Column="0"
+												Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+												Style="{StaticResource CaptionTextBlockStyle}" />
+											<TextBlock
+												Grid.Column="1"
+												IsTextSelectionEnabled="True"
+												Style="{StaticResource CaptionTextBlockStyle}"
+												Text="{x:Bind ViewModel.SelectedCommitDetail.AuthorDisplay, Mode=OneWay}"
+												TextWrapping="Wrap" />
+										</Grid>
+										<Grid ColumnSpacing="8" Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.SelectedCommitDetail.HasDistinctCommitter), Mode=OneWay}">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="80" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<TextBlock
+												x:Uid="CommitDetailCommitterLabel"
+												Grid.Column="0"
+												Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+												Style="{StaticResource CaptionTextBlockStyle}" />
+											<TextBlock
+												Grid.Column="1"
+												IsTextSelectionEnabled="True"
+												Style="{StaticResource CaptionTextBlockStyle}"
+												Text="{x:Bind ViewModel.SelectedCommitDetail.CommitterDisplay, Mode=OneWay}"
+												TextWrapping="Wrap" />
+										</Grid>
+										<!-- 親コミット。短縮ハッシュをリンクとして横に並べ、押すとその親へ移る。マージコミットでは複数並ぶ。 -->
+										<Grid ColumnSpacing="8" Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.SelectedCommitDetail.HasParents), Mode=OneWay}">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="80" />
+												<ColumnDefinition Width="*" />
+											</Grid.ColumnDefinitions>
+											<TextBlock
+												x:Uid="CommitDetailParentsLabel"
+												Grid.Column="0"
+												VerticalAlignment="Center"
+												Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+												Style="{StaticResource CaptionTextBlockStyle}" />
+											<ItemsControl
+												Grid.Column="1"
+												VerticalAlignment="Center"
+												ItemTemplate="{StaticResource CommitParentLinkTemplate}"
+												ItemsSource="{x:Bind ViewModel.SelectedCommitParents, Mode=OneWay}">
+												<ItemsControl.ItemsPanel>
+													<ItemsPanelTemplate>
+														<StackPanel Orientation="Horizontal" />
+													</ItemsPanelTemplate>
+												</ItemsControl.ItemsPanel>
+											</ItemsControl>
+										</Grid>
+										<Grid ColumnSpacing="8">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="80" />
+												<ColumnDefinition Width="*" />
+												<ColumnDefinition Width="Auto" />
+											</Grid.ColumnDefinitions>
+											<TextBlock
+												x:Uid="CommitDetailShaLabel"
+												Grid.Column="0"
+												VerticalAlignment="Center"
+												Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+												Style="{StaticResource CaptionTextBlockStyle}" />
+											<TextBlock
+												Grid.Column="1"
+												VerticalAlignment="Center"
+												FontFamily="Consolas"
+												IsTextSelectionEnabled="True"
+												Style="{StaticResource CaptionTextBlockStyle}"
+												Text="{x:Bind ViewModel.SelectedCommitDetail.Sha, Mode=OneWay}"
+												TextWrapping="Wrap" />
+											<Button
+												x:Uid="CopyShaButton"
+												Grid.Column="2"
+												Padding="6,2"
+												VerticalAlignment="Center"
+												Click="CopySha_Click">
+												<FontIcon FontSize="12" Glyph="&#xE8C8;" />
+											</Button>
+										</Grid>
+									</StackPanel>
+
+									<!-- HEAD のコミットを修正(amend)する入口。amend で差し替えられるのは HEAD だけのため、HEAD を選んでいるときだけ現れる。作業ツリーに変更が無いと WIP 行が現れずコミット欄も出ないため、メッセージだけを直したいときはここが唯一の入口になる。押すとメッセージを編集するダイアログを開く。 -->
+									<Button
+										x:Uid="AmendHeadButton"
+										HorizontalAlignment="Left"
+										Click="AmendHead_Click"
+										Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.IsHeadCommitSelected), Mode=OneWay}" />
+								</StackPanel>
+							</Grid>
+						</Border>
+
+						<!-- 変更ファイル一覧本体。左右余白はコンテナの Padding で決める。項目の内容が幅いっぱいに広がるよう HorizontalContentAlignment を Stretch にする。未ステージ・ステージ済みでグループ化し、コミットの変更は見出し無しの 1 グループで示す。 -->
+						<ListView
+							x:Name="ChangesView"
+							Grid.Row="1"
+							Padding="0"
+							ItemTemplate="{StaticResource DiffFileRowTemplate}"
+							SelectionChanged="ChangesView_SelectionChanged"
+							SelectionMode="Extended">
+							<ListView.ItemContainerStyle>
+								<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+									<Setter Property="Padding" Value="12,0" />
+									<Setter Property="MinHeight" Value="0" />
+									<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+								</Style>
+							</ListView.ItemContainerStyle>
+							<ListView.GroupStyle>
+								<GroupStyle HeaderContainerStyle="{StaticResource CommitGroupHeaderContainerStyle}">
+									<GroupStyle.HeaderTemplate>
+										<!-- グループ見出し。DataContext はグループ本体(DiffFileGroup)。GroupStyle.HeaderTemplate では x:Bind を使えないため Binding で見出しと件数を示す。見出し無しグループ(コミットの変更)のときは畳む。下辺の区切り線で下の行と分ける。 -->
+										<DataTemplate>
+											<Border
+												Padding="12,10,12,6"
+												BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+												BorderThickness="0,0,0,1"
+												Visibility="{Binding IsHeaderless, Converter={StaticResource CollapsedWhenTrue}}">
+												<Grid ColumnSpacing="8">
+												<Grid.ColumnDefinitions>
+													<ColumnDefinition Width="*" />
+													<ColumnDefinition Width="Auto" />
+												</Grid.ColumnDefinitions>
+												<StackPanel
+													Grid.Column="0"
+													VerticalAlignment="Center"
+													Orientation="Horizontal"
+													Spacing="8">
+													<TextBlock
+														Style="{StaticResource BodyStrongTextBlockStyle}"
+														Text="{Binding Title}" />
+													<TextBlock
+														VerticalAlignment="Center"
+														Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+														Style="{StaticResource CaptionTextBlockStyle}"
+														Text="{Binding CountText}" />
+												</StackPanel>
+												<!-- グループのファイルをまとめてステージ・ステージ解除するボタン。操作の向きはグループの側で決まり、対象は選択の有無で決まる。このグループ側の選択が無ければグループ全体、選択があればその選択分だけを対象とし、文言も同じ規則で切り替わる。見出し無しのコミット差分では見出しごと畳まれるため現れない。安静時からボタンと分かるよう枠と地色を持つ既定スタイルのままとし、見出し行に収まるよう Padding だけ詰める。 -->
+												<Button
+													Grid.Column="1"
+													Padding="8,2"
+													VerticalAlignment="Center"
+													Click="BulkStage_Click"
+													Content="{Binding BulkActionLabel}" />
+											</Grid>
+											</Border>
+										</DataTemplate>
+									</GroupStyle.HeaderTemplate>
+								</GroupStyle>
+							</ListView.GroupStyle>
+						</ListView>
+
+						<!-- 変更ファイルが 1 件も無いときの案内。空のコミットを選んだときなどに、一覧の代わりに出す。 -->
+						<TextBlock
+							Grid.Row="1"
+							x:Uid="ChangesEmptyText"
+							Margin="12"
+							HorizontalAlignment="Center"
+							VerticalAlignment="Top"
+							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+							Style="{StaticResource CaptionTextBlockStyle}"
+							Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.SelectedChangesEmpty), Mode=OneWay}" />
+
+						<!-- コミット欄。作業ツリーを選んでいるときだけ現れ、索引に載せた変更をメッセージ付きでコミットする。上辺の区切り線で一覧本体と分ける。Ctrl+Enter でも実行できる。身元表示とメッセージ欄とコミットボタンはコミットを組み立てられるとき(ステージ済みがある、または amend)にだけ出し、それ以外では amend のチェックボックスだけを残して欄を一行に畳む。amend はステージ済みが無くても行えるため、チェックボックスだけは常に押せる場所へ残し、メッセージ欄を開く入口とする。 -->
+						<Border
+							Grid.Row="2"
+							Padding="12,10"
+							BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+							BorderThickness="0,1,0,0"
+							Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.IsWorkingTreeSelected), Mode=OneWay}">
+							<StackPanel Spacing="8">
+								<!-- これからのコミットに使われる身元。リポジトリごとに user.name / user.email が違っても、コミットしてから食い違いに気付くのではなくメッセージを書く時点で確かめられるよう、メッセージ欄の上に示す。amend では作者が元コミットのまま保たれるため、現在の署名と異なるときは作者とコミッターを並べた表示に切り替わる。未設定のときは警告に差し替え、コミットを実行する前に設定漏れへ気付けるようにする。 -->
+								<Grid Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.CanComposeCommit), Mode=OneWay}">
+									<TextBlock
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										Style="{StaticResource CaptionTextBlockStyle}"
+										Text="{x:Bind ViewModel.CommitIdentityText, Mode=OneWay}"
+										TextTrimming="CharacterEllipsis"
+										Visibility="{x:Bind local:MainPage.CollapsedWhen(ViewModel.CommitIdentityMissing), Mode=OneWay}" />
+									<TextBlock
+										x:Uid="CommitIdentityMissingText"
+										Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+										Style="{StaticResource CaptionTextBlockStyle}"
+										TextWrapping="Wrap"
+										Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.CommitIdentityMissing), Mode=OneWay}" />
+								</Grid>
+								<TextBox
+									x:Uid="CommitMessageBox"
+									x:Name="CommitMessageBox"
+									MinHeight="60"
+									MaxHeight="140"
+									AcceptsReturn="True"
+									ScrollViewer.VerticalScrollBarVisibility="Auto"
+									Text="{x:Bind ViewModel.CommitMessage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+									TextWrapping="Wrap"
+									VerticalContentAlignment="Top"
+									Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.CanComposeCommit), Mode=OneWay}">
+									<TextBox.KeyboardAccelerators>
+										<KeyboardAccelerator
+											Key="Enter"
+											Invoked="CommitAccelerator_Invoked"
+											Modifiers="Control" />
+									</TextBox.KeyboardAccelerators>
+								</TextBox>
+								<Grid ColumnSpacing="8">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="*" />
+										<ColumnDefinition Width="Auto" />
+									</Grid.ColumnDefinitions>
+									<CheckBox
+										x:Uid="AmendCheckBox"
+										Grid.Column="0"
+										VerticalAlignment="Center"
+										IsChecked="{x:Bind ViewModel.IsAmend, Mode=TwoWay}" />
+									<Button
+										x:Uid="CommitButton"
+										Grid.Column="1"
+										Click="Commit_Click"
+										IsEnabled="{x:Bind ViewModel.CanCommit, Mode=OneWay}"
+										Style="{StaticResource AccentButtonStyle}"
+										Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.CanComposeCommit), Mode=OneWay}" />
+								</Grid>
+							</StackPanel>
+						</Border>
+					</Grid>
+				</Grid>
+
+				<!-- ファイル一覧ビュー: 名前・更新日時・サイズの列見出しを上に置いた詳細表示。見出しをクリックすると並び替え、同じ見出しの再クリックで昇順・降順を切り替える。見出しとリスト項目は同一の列定義・列間隔・左右余白で列位置を揃える。表示切り替えはこのまとまり単位で行うため、見出しとリストが一緒に出入りする。 -->
+				<Grid
+					x:Name="FilesDetailView"
+					Grid.Row="1"
+					Margin="8,0,8,8"
+					Visibility="Collapsed">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+
+					<!-- ファイル専用ツールバー: 左に新規フォルダーの作成と隠しファイルの表示切り替え、右にファイル名で一覧を絞り込む検索ボックスを置く。ファイル一覧を見ているときにだけ意味を持つ操作のため、この行はファイル一覧ビューの中に置き、コミットログには出さない。 -->
+					<Grid Grid.Row="0" Padding="4,2,4,6">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+
+						<StackPanel
+							Grid.Column="0"
+							VerticalAlignment="Center"
+							Orientation="Horizontal"
+							Spacing="2">
+							<!-- 新規フォルダーの作成。アイコンだけで示し、名称はツールチップで補う。 -->
+							<Button
+								x:Uid="NewFolderButton"
+								x:Name="NewFolderButton"
+								Click="NewFolder_Click"
+								Style="{StaticResource CommandBarButtonStyle}">
+								<FontIcon FontSize="16" Glyph="&#xE8F4;" />
+							</Button>
+							<!-- 隠しファイルの表示切り替え。アイコンだけで示し、名称はツールチップで補う。アイコンは表示中は開いた目、非表示中は斜線付きの目へ変わり、押下状態と合わせて現在の状態を示す。 -->
+							<ToggleButton
+								x:Uid="ShowHiddenButton"
+								x:Name="ShowHiddenButton"
+								Click="ToolbarShowHidden_Click"
+								IsChecked="{x:Bind ViewModel.ShowHiddenFiles, Mode=OneWay}"
+								Style="{StaticResource CommandBarToggleButtonStyle}">
+								<FontIcon FontSize="16" Glyph="{x:Bind local:MainPage.HiddenFilesGlyph(ViewModel.ShowHiddenFiles), Mode=OneWay}" />
+							</ToggleButton>
+							<!-- 表示モードの切り替え。詳細表示・サムネイル表示をワンクリックで選ぶセグメントボタン。各セグメントはアイコンだけで示し、名称はツールチップで補う。選択はコード側が現在のモードに合わせて書き込み、利用者の操作は SelectionChanged が ViewModel へ伝える。 -->
+							<tkcontrols:Segmented
+								x:Name="FilesViewSegmented"
+								Height="32"
+								Margin="6,0,0,0"
+								VerticalAlignment="Center"
+								SelectionChanged="FilesViewSegmented_SelectionChanged">
+								<tkcontrols:SegmentedItem x:Uid="FilesViewDetails" Tag="details">
+									<tkcontrols:SegmentedItem.Icon>
+										<FontIcon FontSize="16" Glyph="&#xE8FD;" />
+									</tkcontrols:SegmentedItem.Icon>
+								</tkcontrols:SegmentedItem>
+								<tkcontrols:SegmentedItem x:Uid="FilesViewThumbnails" Tag="thumbnails">
+									<tkcontrols:SegmentedItem.Icon>
+										<FontIcon FontSize="16" Glyph="&#xE8A9;" />
+									</tkcontrols:SegmentedItem.Icon>
+								</tkcontrols:SegmentedItem>
+							</tkcontrols:Segmented>
+						</StackPanel>
+
+						<!-- ファイル名の絞り込み検索。入力に応じて一覧をヒットした項目だけへ絞り込み、ヒット箇所を名前上でハイライトする。検索アイコンとクリアボタンを備えた AutoSuggestBox を用いるが、候補は出さず絞り込み専用に使う。プログラムからの検索語の消去(フォルダー移動時など)を映すため Text は一方向に束縛し、利用者の入力は TextChanged で受けて ViewModel へ渡す。 -->
+						<AutoSuggestBox
+							x:Uid="FileSearchBox"
+							x:Name="FileSearchBox"
+							Grid.Column="1"
+							Width="240"
+							VerticalAlignment="Center"
+							QueryIcon="Find"
+							Text="{x:Bind ViewModel.FileSearchQuery, Mode=OneWay}"
+							TextChanged="FileSearchBox_TextChanged" />
+					</Grid>
+
+					<!-- 列見出し。各列はクリックで並び替えるボタンにし、並び基準の列には昇順・降順を表すシェブロンを添える。左右の内側余白は項目コンテナの Padding と一致させ、列の間隔(12px)は各見出しボタンの中身の左マージンで確保して行テンプレート側と一致させる。下辺の区切り線でリスト本体と分ける。リストの縦スクロールバーが幅を予約するときは、コード側で右余白へ同じ幅を足して列位置をリストと揃える。右クリックで日時・サイズの各列の表示・非表示を切り替えるメニューを出す。空欄部分でも右クリックを拾えるよう透明の地を敷く。名前以外の各列は表示・非表示を切り替えられるため Auto 幅とし、固定幅のボタンを畳むと間隔ごと消える。 -->
+					<Grid
+						x:Name="FilesHeaderGrid"
+						Grid.Row="1"
+						Padding="12,0"
+						Background="Transparent"
+						BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+						BorderThickness="0,0,0,1">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+
+						<!-- 列の表示・非表示を切り替えるメニュー。開く際にコード側が現在の表示状態をチェックへ写す。どの列かは項目の Tag で判別する。 -->
+						<Grid.ContextFlyout>
+							<MenuFlyout Opening="FilesColumnMenu_Opening">
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderModified"
+									x:Name="FilesColumnMenuModified"
+									Click="FilesColumnMenu_Click"
+									Tag="modified" />
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderCreated"
+									x:Name="FilesColumnMenuCreated"
+									Click="FilesColumnMenu_Click"
+									Tag="created" />
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderAccessed"
+									x:Name="FilesColumnMenuAccessed"
+									Click="FilesColumnMenu_Click"
+									Tag="accessed" />
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderSize"
+									x:Name="FilesColumnMenuSize"
+									Click="FilesColumnMenu_Click"
+									Tag="size" />
+							</MenuFlyout>
+						</Grid.ContextFlyout>
+
+						<Button
+							Grid.Column="0"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="name">
+							<StackPanel Orientation="Horizontal" Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderName"
+									x:Name="NameHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="NameSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="1"
+							Width="172"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="modified"
+							Visibility="{Binding Visibility, Source={StaticResource FilesModifiedColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderModified"
+									x:Name="ModifiedHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="ModifiedSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="2"
+							Width="172"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="created"
+							Visibility="{Binding Visibility, Source={StaticResource FilesCreatedColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderCreated"
+									x:Name="CreatedHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="CreatedSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="3"
+							Width="172"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="accessed"
+							Visibility="{Binding Visibility, Source={StaticResource FilesAccessedColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderAccessed"
+									x:Name="AccessedHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="AccessedSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="4"
+							Width="112"
+							Click="FilesHeader_Click"
+							HorizontalContentAlignment="Right"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="size"
+							Visibility="{Binding Visibility, Source={StaticResource FilesSizeColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderSize"
+									x:Name="SizeHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="SizeSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+					</Grid>
+
+					<!-- ごみ箱の列見出し。掲げる列が通常のフォルダーと異なるため見出しごと別に持ち、現在地に応じてどちらか一方だけを出す。作り(余白・並び替えのシェブロン・列の表示切り替えメニュー)は通常のフォルダーの見出しと揃える。 -->
+					<Grid
+						x:Name="RecycleBinHeaderGrid"
+						Grid.Row="1"
+						Padding="12,0"
+						Background="Transparent"
+						BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+						BorderThickness="0,0,0,1"
+						Visibility="Collapsed">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+
+						<!-- 列の表示・非表示を切り替えるメニュー。開く際にコード側が現在の表示状態をチェックへ写す。どの列かは項目の Tag で判別する。 -->
+						<Grid.ContextFlyout>
+							<MenuFlyout Opening="RecycleBinColumnMenu_Opening">
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderOriginalLocation"
+									x:Name="RecycleBinColumnMenuOriginalLocation"
+									Click="RecycleBinColumnMenu_Click"
+									Tag="originalLocation" />
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderDeletedAt"
+									x:Name="RecycleBinColumnMenuDeletedAt"
+									Click="RecycleBinColumnMenu_Click"
+									Tag="deletedAt" />
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderSize"
+									x:Name="RecycleBinColumnMenuSize"
+									Click="RecycleBinColumnMenu_Click"
+									Tag="size" />
+							</MenuFlyout>
+						</Grid.ContextFlyout>
+
+						<Button
+							Grid.Column="0"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="name">
+							<StackPanel Orientation="Horizontal" Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderName"
+									x:Name="RecycleBinNameHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="RecycleBinNameSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="1"
+							Width="260"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="originalLocation"
+							Visibility="{Binding Visibility, Source={StaticResource RecycleBinOriginalLocationColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderOriginalLocation"
+									x:Name="OriginalLocationHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="OriginalLocationSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="2"
+							Width="172"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="deletedAt"
+							Visibility="{Binding Visibility, Source={StaticResource RecycleBinDeletedAtColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderDeletedAt"
+									x:Name="DeletedAtHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="DeletedAtSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="3"
+							Width="112"
+							Click="FilesHeader_Click"
+							HorizontalContentAlignment="Right"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="size"
+							Visibility="{Binding Visibility, Source={StaticResource RecycleBinSizeColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderSize"
+									x:Name="RecycleBinSizeHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="RecycleBinSizeSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+					</Grid>
+
+					<!-- ファイル一覧本体。項目の左右余白はコンテナの Padding で決め、見出しの左右余白と一致させる。項目の内容が列いっぱいに広がるよう HorizontalContentAlignment を Stretch にする。SelectionMode を Extended とし、Ctrl・Shift クリックや Ctrl+A による複数選択はエクスプローラーと同じく ListView の標準動作に任せる。 -->
+					<ListView
+						x:Name="FilesView"
+						Grid.Row="2"
+						Padding="0"
+						DoubleTapped="FilesView_DoubleTapped"
+						ItemsPanel="{StaticResource FilesDetailsItemsPanel}"
+						ItemsSource="{x:Bind ViewModel.FilesSource, Mode=OneWay}"
+						PointerCanceled="FilesView_PointerCanceled"
+						PointerCaptureLost="FilesView_PointerCaptureLost"
+						PointerMoved="FilesView_PointerMoved"
+						PointerReleased="FilesView_PointerReleased"
+						SelectionChanged="FilesView_SelectionChanged"
+						SelectionMode="Extended">
+						<ListView.KeyboardAccelerators>
+							<KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopyAccelerator_Invoked" />
+							<KeyboardAccelerator Key="X" Modifiers="Control" Invoked="CutAccelerator_Invoked" />
+							<KeyboardAccelerator Key="V" Modifiers="Control" Invoked="PasteAccelerator_Invoked" />
+							<KeyboardAccelerator Key="D" Modifiers="Control" Invoked="DuplicateAccelerator_Invoked" />
+							<KeyboardAccelerator Key="Delete" Invoked="DeleteAccelerator_Invoked" />
+							<KeyboardAccelerator Key="F2" Invoked="RenameAccelerator_Invoked" />
+						</ListView.KeyboardAccelerators>
+						<ListView.ItemContainerStyle>
+							<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+								<Setter Property="Padding" Value="12,0" />
+								<Setter Property="MinHeight" Value="0" />
+								<!-- 行の外側に上下の Margin を持たせ、行間に項目の当たり判定が届かない隙間を作る。エクスプローラーと同じく行間は空欄として扱われ、クリックしても項目が選ばれず、矩形選択を始められ、右クリックは空欄用メニューになる。行ピッチは項目テンプレート側の Padding とこの Margin の合計で決まる。 -->
+								<Setter Property="Margin" Value="0,2" />
+								<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+							</Style>
+						</ListView.ItemContainerStyle>
+
+						<!-- 空欄を含むファイル一覧上での右クリックメニュー。貼り付けを上段のアイコンに据え、新規フォルダーの作成、現在地をターミナルや外部アプリで開く操作、現在地フォルダーのパスのコピー、並び替え、隠しファイルの表示切り替えを下段に並べる。列見出しの無いサムネイル表示でも、このメニューの並び替えで並び順を変えられる。ごみ箱では現在地に物を置いたり開いたりできないため、意味を持つ並び替えとごみ箱を空にする操作だけを残し、他は畳む。 -->
+						<ListView.ContextFlyout>
+							<CommandBarFlyout AlwaysExpanded="True" Opening="FilesMenu_Opening">
+								<CommandBarFlyout.PrimaryCommands>
+									<AppBarButton
+										x:Uid="MenuPasteBar"
+										Click="Paste_Click"
+										Icon="Paste"
+										Tag="paste" />
+									<AppBarButton
+										x:Uid="MenuEmptyRecycleBinBar"
+										Click="EmptyRecycleBin_Click"
+										Tag="emptyRecycleBin">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE74D;" />
+										</AppBarButton.Icon>
+									</AppBarButton>
+								</CommandBarFlyout.PrimaryCommands>
+								<CommandBarFlyout.SecondaryCommands>
+									<AppBarButton
+										x:Uid="MenuNewFolderBar"
+										Click="NewFolder_Click"
+										Tag="newFolder">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE8F4;" />
+										</AppBarButton.Icon>
+									</AppBarButton>
+									<AppBarSeparator />
+									<AppBarButton
+										x:Uid="MenuOpenInTerminalBar"
+										Click="TerminalHere_Click"
+										Tag="terminal">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE756;" />
+										</AppBarButton.Icon>
+									</AppBarButton>
+									<!-- 外部アプリで開く。掲げる顔ぶれと押せるかどうかは環境によって決まるため、中身はメニューを開く際に組み立てる。 -->
+									<AppBarButton x:Uid="MenuOpenWithBar" Tag="openWith">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE7AC;" />
+										</AppBarButton.Icon>
+										<AppBarButton.Flyout>
+											<MenuFlyout />
+										</AppBarButton.Flyout>
+									</AppBarButton>
+									<AppBarButton
+										x:Uid="MenuCopyFolderPathBar"
+										Click="CopyFolderPath_Click"
+										Tag="copyFolderPath">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE8C8;" />
+										</AppBarButton.Icon>
+									</AppBarButton>
+									<AppBarSeparator />
+									<!-- 並び替え。列と昇順・降順の組み合わせを平坦なラジオ項目で並べ、1 回の選択でどの並びへも切り替えられるようにする。各項目のラベルとチェックはメニューを開く際にコード側で現在の並びへ合わせる。ラベルは列見出しが並び基準になったときの並び順つき文言を流用するため、項目に x:Uid は持たせない。どの並びかは項目の Tag(列-方向)で判別する。 -->
+									<AppBarButton x:Uid="MenuSortBar" Tag="sort">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE8CB;" />
+										</AppBarButton.Icon>
+										<AppBarButton.Flyout>
+											<MenuFlyout>
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuNameAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="name-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuNameDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="name-desc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuModifiedAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="modified-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuModifiedDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="modified-desc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuCreatedAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="created-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuCreatedDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="created-desc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuAccessedAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="accessed-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuAccessedDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="accessed-desc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuSizeAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="size-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuSizeDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="size-desc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuOriginalLocationAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="originalLocation-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuOriginalLocationDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="originalLocation-desc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuDeletedAtAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="deletedAt-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuDeletedAtDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="deletedAt-desc" />
+											</MenuFlyout>
+										</AppBarButton.Flyout>
+									</AppBarButton>
+									<AppBarToggleButton
+										x:Name="ShowHiddenToggle"
+										x:Uid="MenuShowHiddenBar"
+										Click="ShowHidden_Click"
+										KeyboardAcceleratorTextOverride="Ctrl+Shift+." />
+								</CommandBarFlyout.SecondaryCommands>
+							</CommandBarFlyout>
+						</ListView.ContextFlyout>
+						<ListView.ItemTemplate>
+							<DataTemplate x:DataType="models:FileSystemEntry">
+								<!-- 行の背景は選択中だけ透明を敷き、選択中の行では空欄部分の右クリックも項目メニューの当たり判定に含める。非選択の行は背景を持たず、空欄部分の右クリックは下敷きの一覧へ抜けて空欄用メニューになる。同じ境界はコードビハインドの押下の振り分けにも共有され、非選択の行のラベル外はマウス左の押下で空欄扱いになり矩形選択の起点になる。上下の Padding はコンテナの Margin(行間の隙間)と合わせて行ピッチを決める。列の間隔(12px)は日時・サイズの各セルの器の左 Padding で確保し、列見出し側と一致させる。名前以外の各列は表示・非表示を切り替えられるため Auto 幅とし、固定幅の器を畳むと間隔ごと消える。 -->
+								<Grid
+									Padding="0,6"
+									Background="{x:Bind local:MainPage.RowHitTestBackground(IsSelected), Mode=OneWay}"
+									ContextFlyout="{StaticResource FileItemContextFlyout}"
+									Opacity="{x:Bind local:MainPage.HiddenOpacity(IsHidden)}">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="*" />
+										<ColumnDefinition Width="Auto" />
+										<ColumnDefinition Width="Auto" />
+										<ColumnDefinition Width="Auto" />
+										<ColumnDefinition Width="Auto" />
+									</Grid.ColumnDefinitions>
+
+									<!-- 名前列: アイコンと名前。名前編集中は入力欄に譲る。このブロックの矩形が右クリックで項目メニューを出す当たり判定を兼ねるため、透明背景でアイコンと名前の間の隙間まで拾いつつ、通常は内容の幅までしか広げない。名前の右の空白はどの要素にも覆われず、ListView 側の空欄用メニューが出る。名前編集中は入力欄に幅を与えるため列いっぱいに広げる。 -->
+									<Grid
+										Grid.Column="0"
+										HorizontalAlignment="{x:Bind local:MainPage.NameBlockAlignment(IsEditing), Mode=OneWay}"
+										Background="Transparent"
+										ColumnSpacing="10">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="Auto" />
+											<ColumnDefinition Width="*" />
+										</Grid.ColumnDefinitions>
+
+										<controls:FileEntryIcon
+											Grid.Column="0"
+											VerticalAlignment="Center"
+											Entry="{x:Bind}" />
+
+										<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。 -->
+										<TextBlock
+											Grid.Column="1"
+											VerticalAlignment="Center"
+											local:SearchHighlight.Query="{Binding Query, Source={StaticResource FileSearch}}"
+											local:SearchHighlight.SourceText="{x:Bind Name, Mode=OneWay}"
+											Text="{x:Bind Name, Mode=OneWay}"
+											TextTrimming="CharacterEllipsis"
+											Visibility="{x:Bind local:MainPage.CollapsedWhenEditing(IsEditing), Mode=OneWay}" />
+
+										<!-- インラインの名前編集欄。IsEditing の間だけ現れ、生成直後にフォーカスと全選択を行う。 -->
+										<TextBox
+											Grid.Column="1"
+											VerticalAlignment="Center"
+											KeyDown="RenameBox_KeyDown"
+											Loaded="RenameBox_Loaded"
+											LostFocus="RenameBox_LostFocus"
+											Text="{x:Bind Name, Mode=OneWay}"
+											Visibility="{x:Bind local:MainPage.VisibleWhenEditing(IsEditing), Mode=OneWay}" />
+									</Grid>
+
+									<!-- 日付・サイズ列。器の Border は地を持たないため当たり判定にならず、文字の矩形の上だけで項目メニューが出る。日付は左寄せ、サイズは右寄せで並べる。 -->
+									<Border
+										Grid.Column="1"
+										Width="172"
+										Padding="12,0,0,0"
+										Visibility="{Binding Visibility, Source={StaticResource FilesModifiedColumn}}">
+										<TextBlock
+											HorizontalAlignment="Left"
+											VerticalAlignment="Center"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Text="{x:Bind ModifiedText, Mode=OneWay}" />
+									</Border>
+									<Border
+										Grid.Column="2"
+										Width="172"
+										Padding="12,0,0,0"
+										Visibility="{Binding Visibility, Source={StaticResource FilesCreatedColumn}}">
+										<TextBlock
+											HorizontalAlignment="Left"
+											VerticalAlignment="Center"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Text="{x:Bind CreatedText, Mode=OneWay}" />
+									</Border>
+									<Border
+										Grid.Column="3"
+										Width="172"
+										Padding="12,0,0,0"
+										Visibility="{Binding Visibility, Source={StaticResource FilesAccessedColumn}}">
+										<TextBlock
+											HorizontalAlignment="Left"
+											VerticalAlignment="Center"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Text="{x:Bind AccessedText, Mode=OneWay}" />
+									</Border>
+									<Border
+										Grid.Column="4"
+										Width="112"
+										Padding="12,0,0,0"
+										Visibility="{Binding Visibility, Source={StaticResource FilesSizeColumn}}">
+										<TextBlock
+											HorizontalAlignment="Right"
+											VerticalAlignment="Center"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Text="{x:Bind SizeText, Mode=OneWay}" />
+									</Border>
+								</Grid>
+							</DataTemplate>
+						</ListView.ItemTemplate>
+					</ListView>
+
+					<!-- 矩形選択とドラッグゴーストの重ね層。ファイル一覧と同じセルへ重ね、空欄からのドラッグ中は選択矩形を、項目のドラッグ開始時はゴーストの代理要素を描く。入力はすべて下の一覧に通すため当たり判定から外す。位置と大きさはいずれもコード側で与える。 -->
+					<Canvas
+						x:Name="FilesOverlay"
+						Grid.Row="2"
+						IsHitTestVisible="False">
+						<Rectangle
+							x:Name="MarqueeRect"
+							StrokeThickness="1"
+							Visibility="Collapsed">
+							<Rectangle.Fill>
+								<SolidColorBrush Opacity="0.25" Color="{ThemeResource SystemAccentColor}" />
+							</Rectangle.Fill>
+							<Rectangle.Stroke>
+								<SolidColorBrush Color="{ThemeResource SystemAccentColor}" />
+							</Rectangle.Stroke>
+						</Rectangle>
+
+						<!-- 項目ドラッグのゴーストの代理要素。ドラッグの見た目は StartDragAsync を呼んだ要素のスナップショットになるため、エクスプローラー風の絵(項目のアイコン+複数選択時は件数バッジ)をここに組み、開始時だけカーソル直下へ出して使う。スナップショット取得(開始後の描画パス)が済んだらコード側で畳む。アイコンはシェルから表示寸法の画素で引いて等倍で描き、届くまでの間と引けなかったときはグリフで場を持たせる。 -->
+						<Border
+							x:Name="DragGhost"
+							Width="96"
+							Height="96"
+							CanDrag="True"
+							DragStarting="DragGhost_DragStarting"
+							Visibility="Collapsed">
+							<Grid>
+								<FontIcon
+									x:Name="DragGhostFallbackIcon"
+									HorizontalAlignment="Center"
+									VerticalAlignment="Center"
+									FontSize="64"
+									Glyph="&#xE8A5;" />
+								<Image
+									x:Name="DragGhostImage"
+									Width="64"
+									Height="64"
+									HorizontalAlignment="Center"
+									VerticalAlignment="Center"
+									Stretch="Uniform"
+									Visibility="Collapsed" />
+								<Border
+									x:Name="DragGhostBadge"
+									MinWidth="20"
+									Height="20"
+									Padding="5,0"
+									HorizontalAlignment="Right"
+									VerticalAlignment="Top"
+									Background="{ThemeResource AccentFillColorDefaultBrush}"
+									CornerRadius="10"
+									Visibility="Collapsed">
+									<TextBlock
+										x:Name="DragGhostBadgeText"
+										HorizontalAlignment="Center"
+										VerticalAlignment="Center"
+										FontSize="12"
+										Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+								</Border>
+							</Grid>
+						</Border>
+					</Canvas>
+				</Grid>
+
+				<!-- ステータスバー: 表示中のビューに応じて内容を出し分ける。ファイル表示では現在地フォルダーの項目数(と選択件数)を、コミットログ表示では現在地リポジトリの所在とコミット件数などの状態文を示す。両者は別のタブに属する情報のため、同時には出さず一方だけを見せる。客領域カードの最下行に置き、上辺の区切り線で内容域と分ける。 -->
+				<Border
+					Grid.Row="2"
+					Padding="12,4"
+					BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+					BorderThickness="0,1,0,0">
+					<Grid>
+						<!-- ファイル表示のときの項目数。フォルダー数・ファイル数と、選択があればその件数を示す。 -->
+						<TextBlock
+							VerticalAlignment="Center"
+							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+							Style="{StaticResource CaptionTextBlockStyle}"
+							Text="{x:Bind ViewModel.FileStatusText, Mode=OneWay}"
+							TextTrimming="CharacterEllipsis"
+							Visibility="{x:Bind local:MainPage.VisibleWhenFiles(ViewModel.ActiveView), Mode=OneWay}" />
+
+						<!-- コミットログ表示のときのリポジトリ状態文。所在が長いときは省略し、全文はツールチップで示す。 -->
+						<TextBlock
+							VerticalAlignment="Center"
+							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+							Style="{StaticResource CaptionTextBlockStyle}"
+							Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+							TextTrimming="CharacterEllipsis"
+							ToolTipService.ToolTip="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+							Visibility="{x:Bind local:MainPage.CollapsedWhenFiles(ViewModel.ActiveView), Mode=OneWay}" />
+					</Grid>
+				</Border>
+			</Grid>
+		</Grid>
+
+		<!-- HEAD のコミットを修正(amend)するときに、メッセージを編集するダイアログ。ポップアップとして開くまで場所を取らないため、ページの他の内容と並べて置いてよい。開くたびに元のメッセージと注意書きをコードビハインドで詰め直す。 -->
+		<ContentDialog
+			x:Uid="AmendDialog"
+			x:Name="AmendDialog"
+			DefaultButton="Primary">
+			<StackPanel Spacing="8">
+				<TextBox
+					x:Uid="AmendMessageBox"
+					x:Name="AmendMessageBox"
+					MinHeight="120"
+					MaxHeight="260"
+					AcceptsReturn="True"
+					ScrollViewer.VerticalScrollBarVisibility="Auto"
+					TextWrapping="Wrap"
+					VerticalContentAlignment="Top" />
+
+				<!-- amend は索引の内容をそのまま取り込むため、ステージ済みの変更があるとメッセージを直すだけのつもりでもそれらが HEAD へ混ざる。巻き込む件数を先に知らせる。ステージ済みが無いときは畳む。 -->
+				<TextBlock
+					x:Name="AmendStagedNotice"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextWrapping="Wrap"
+					Visibility="Collapsed" />
+			</StackPanel>
+		</ContentDialog>
+
+		<!-- コミットへタグを付けるときに、タグ名と注釈を入力するダイアログ。ポップアップとして開くまで場所を取らないため、ページの他の内容と並べて置いてよい。開くたびに対象のコミットと入力欄をコードビハインドで詰め直す。 -->
+		<ContentDialog
+			x:Uid="TagDialog"
+			x:Name="TagDialog"
+			DefaultButton="Primary"
+			Opened="TagDialog_Opened"
+			PrimaryButtonClick="TagDialog_PrimaryButtonClick">
+			<StackPanel Spacing="8">
+
+				<!-- タグを付ける先のコミット。右クリックした行と食い違っていないことを確かめられるよう、短縮ハッシュと件名を掲げる。 -->
+				<TextBlock
+					x:Name="TagTargetNotice"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextTrimming="CharacterEllipsis" />
+				<TextBox
+					x:Uid="TagNameBox"
+					x:Name="TagNameBox"
+					TextChanged="TagName_Changed" />
+
+				<!-- タグを付けられない理由。既にある名前を打った時点で現れ、名前を直せば消える。失敗は打ち込んでいる場所のすぐ下で知らせ、押してから気づかせない。 -->
+				<TextBlock
+					x:Name="TagErrorNotice"
+					Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextWrapping="Wrap"
+					Visibility="Collapsed" />
+
+				<!-- 軽量タグはコミットを指すだけのポインタで、貼った人も注釈も持たない。選ばれたら注釈欄を畳んで、書いたものが記録されないという食い違いを起こさせない。 -->
+				<CheckBox
+					x:Uid="TagLightweightCheck"
+					x:Name="TagLightweightCheck"
+					Checked="TagLightweight_Changed"
+					Unchecked="TagLightweight_Changed" />
+				<TextBox
+					x:Uid="TagMessageBox"
+					x:Name="TagMessageBox"
+					MinHeight="96"
+					MaxHeight="200"
+					AcceptsReturn="True"
+					ScrollViewer.VerticalScrollBarVisibility="Auto"
+					TextWrapping="Wrap"
+					VerticalContentAlignment="Top" />
+			</StackPanel>
+		</ContentDialog>
+	</Grid>
+</Page>

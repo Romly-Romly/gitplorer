@@ -1,0 +1,634 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+	<xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+		<xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+		<xsd:element name="root" msdata:IsDataSet="true">
+			<xsd:complexType>
+				<xsd:choice maxOccurs="unbounded">
+					<xsd:element name="metadata">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" />
+							</xsd:sequence>
+							<xsd:attribute name="name" use="required" type="xsd:string" />
+							<xsd:attribute name="type" type="xsd:string" />
+							<xsd:attribute name="mimetype" type="xsd:string" />
+							<xsd:attribute ref="xml:space" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="assembly">
+						<xsd:complexType>
+							<xsd:attribute name="alias" type="xsd:string" />
+							<xsd:attribute name="name" type="xsd:string" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="data">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+								<xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+							</xsd:sequence>
+							<xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+							<xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+							<xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+							<xsd:attribute ref="xml:space" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="resheader">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+							</xsd:sequence>
+							<xsd:attribute name="name" type="xsd:string" use="required" />
+						</xsd:complexType>
+					</xsd:element>
+				</xsd:choice>
+			</xsd:complexType>
+		</xsd:element>
+	</xsd:schema>
+	<resheader name="resmimetype">
+		<value>text/microsoft-resx</value>
+	</resheader>
+	<resheader name="version">
+		<value>2.0</value>
+	</resheader>
+	<resheader name="reader">
+		<value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<resheader name="writer">
+		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+
+	<!-- タイトルバー -->
+	<data name="SettingsTitle" xml:space="preserve">
+		<value>設定</value>
+	</data>
+
+	<!-- 設定ページ: 左の分類 -->
+	<data name="NavGeneral.Content" xml:space="preserve">
+		<value>全般</value>
+	</data>
+	<data name="NavAbout.Content" xml:space="preserve">
+		<value>このアプリについて</value>
+	</data>
+
+	<!-- 設定ページ: 全般 -->
+	<data name="SettingsGeneralHeader.Text" xml:space="preserve">
+		<value>全般</value>
+	</data>
+	<data name="SettingsThemeCard.Header" xml:space="preserve">
+		<value>アプリのテーマ</value>
+	</data>
+	<data name="SettingsThemeCard.Description" xml:space="preserve">
+		<value>ウィンドウ全体の配色を選びます。</value>
+	</data>
+	<data name="SettingsThemeLight.Content" xml:space="preserve">
+		<value>ライト</value>
+	</data>
+	<data name="SettingsThemeDark.Content" xml:space="preserve">
+		<value>ダーク</value>
+	</data>
+	<data name="SettingsThemeSystem.Content" xml:space="preserve">
+		<value>システム設定に従う</value>
+	</data>
+	<data name="SettingsLanguageCard.Header" xml:space="preserve">
+		<value>表示言語</value>
+	</data>
+	<data name="SettingsLanguageCard.Description" xml:space="preserve">
+		<value>アプリの表示言語を選びます。変更を反映するには再起動が必要です。</value>
+	</data>
+	<data name="SettingsLanguageSystem.Content" xml:space="preserve">
+		<value>システムに合わせる</value>
+	</data>
+
+	<!-- 設定ページ: このアプリについて -->
+	<data name="SettingsAboutHeader.Text" xml:space="preserve">
+		<value>このアプリについて</value>
+	</data>
+
+	<!-- 表示言語の変更に伴う再起動の確認 -->
+	<data name="RestartPromptTitle" xml:space="preserve">
+		<value>再起動が必要です</value>
+	</data>
+	<data name="RestartPromptBody" xml:space="preserve">
+		<value>表示言語の変更は、アプリを起動し直すと反映されます。今すぐ再起動しますか？</value>
+	</data>
+	<data name="RestartNow" xml:space="preserve">
+		<value>今すぐ再起動</value>
+	</data>
+	<data name="RestartLater" xml:space="preserve">
+		<value>後で</value>
+	</data>
+
+	<!-- ナビゲーションボタンとその取捨メニュー -->
+	<data name="NavigateBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>戻る</value>
+	</data>
+	<data name="NavigateForwardButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>進む</value>
+	</data>
+	<data name="NavigateUpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>上へ</value>
+	</data>
+	<data name="ToolBarMenuBackButton.Text" xml:space="preserve">
+		<value>戻るボタン</value>
+	</data>
+	<data name="ToolBarMenuForwardButton.Text" xml:space="preserve">
+		<value>進むボタン</value>
+	</data>
+	<data name="ToolBarMenuForwardDropDown.Text" xml:space="preserve">
+		<value>進むボタンのドロップダウン</value>
+	</data>
+	<data name="ToolBarMenuUpButton.Text" xml:space="preserve">
+		<value>上へボタン</value>
+	</data>
+	<data name="ToolBarMenuUpDropDown.Text" xml:space="preserve">
+		<value>上へボタンのドロップダウン</value>
+	</data>
+	<data name="ToolBarMenuFavoriteButton.Text" xml:space="preserve">
+		<value>お気に入りボタン</value>
+	</data>
+
+	<!-- 現在地のお気に入り登録切り替えボタンのツールチップ(コードで出し分ける) -->
+	<data name="FavoriteAddTooltip" xml:space="preserve">
+		<value>現在のフォルダーをお気に入りに追加</value>
+	</data>
+	<data name="FavoriteRemoveTooltip" xml:space="preserve">
+		<value>現在のフォルダーをお気に入りから削除</value>
+	</data>
+
+	<!-- アドレスバー -->
+	<data name="AddressBarEditItem.Text" xml:space="preserve">
+		<value>編集</value>
+	</data>
+	<data name="AddressBarCopyPathItem.Text" xml:space="preserve">
+		<value>パスをコピー</value>
+	</data>
+	<data name="PasteAndGo" xml:space="preserve">
+		<value>貼り付けて移動</value>
+	</data>
+	<data name="PasteAndGoWithPath" xml:space="preserve">
+		<value>{0} を貼り付けて移動</value>
+	</data>
+	<data name="CrumbRepositoryRootTooltip" xml:space="preserve">
+		<value>git リポジトリのルート</value>
+	</data>
+	<data name="CrumbSubmoduleRootTooltip" xml:space="preserve">
+		<value>git サブモジュールのルート</value>
+	</data>
+	<data name="NoSubfolders" xml:space="preserve">
+		<value>(サブフォルダーはありません)</value>
+	</data>
+
+	<!-- サイドバーのツールバーとペイン見出し -->
+	<data name="ToolBarTreeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>フォルダーツリー</value>
+	</data>
+	<data name="ToolBarFavoritesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>お気に入り</value>
+	</data>
+	<data name="ToolBarHistoryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>履歴</value>
+	</data>
+	<data name="ToolBarPlacesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>場所</value>
+	</data>
+	<data name="ToolBarSidebarButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>サイドバーの表示・非表示 (Ctrl+B)</value>
+	</data>
+	<data name="ToolBarSettingsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>設定</value>
+	</data>
+	<data name="TreePaneHeader.Text" xml:space="preserve">
+		<value>フォルダー</value>
+	</data>
+	<data name="FavoritesPaneHeader.Text" xml:space="preserve">
+		<value>お気に入り</value>
+	</data>
+	<data name="FavoritesTreeToggle.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>ツリー表示</value>
+	</data>
+	<data name="HistoryPaneHeader.Text" xml:space="preserve">
+		<value>履歴</value>
+	</data>
+	<data name="PlacesPaneHeader.Text" xml:space="preserve">
+		<value>場所</value>
+	</data>
+
+	<!-- ツリー・お気に入り・履歴・場所で共有する右クリックメニュー -->
+	<data name="MenuOpenInExplorer.Text" xml:space="preserve">
+		<value>エクスプローラーで開く</value>
+	</data>
+	<data name="MenuOpenInTerminal.Text" xml:space="preserve">
+		<value>ターミナルで開く</value>
+	</data>
+	<data name="MenuOpenWith.Text" xml:space="preserve">
+		<value>アプリで開く</value>
+	</data>
+	<data name="MenuCopyPath.Text" xml:space="preserve">
+		<value>パスのコピー</value>
+	</data>
+	<data name="MenuAddFavorite.Text" xml:space="preserve">
+		<value>お気に入りに追加</value>
+	</data>
+	<data name="MenuRemoveFavorite.Text" xml:space="preserve">
+		<value>お気に入りから削除</value>
+	</data>
+	<data name="MenuRemoveHistory.Text" xml:space="preserve">
+		<value>履歴から削除</value>
+	</data>
+
+	<!-- クライアント領域のビュー切替と共用ツールバー -->
+	<data name="LogSelectorItem.Text" xml:space="preserve">
+		<value>コミットログ</value>
+	</data>
+	<data name="FilesSelectorItem.Text" xml:space="preserve">
+		<value>ファイル</value>
+	</data>
+	<data name="RefPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>ブランチ・タグの一覧</value>
+	</data>
+	<data name="RefSearchBox.PlaceholderText" xml:space="preserve">
+		<value>ブランチ・タグ名で絞り込み</value>
+	</data>
+	<data name="RefListEmptyText.Text" xml:space="preserve">
+		<value>該当するブランチ・タグはありません</value>
+	</data>
+	<data name="RelatedPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>サブモジュール・リモートの一覧</value>
+	</data>
+	<data name="RelatedPickerLabel.Text" xml:space="preserve">
+		<value>関連リポジトリ</value>
+	</data>
+	<data name="RelatedListEmptyText.Text" xml:space="preserve">
+		<value>サブモジュールやリモートはありません</value>
+	</data>
+	<data name="ExplorerHereLabel.Text" xml:space="preserve">
+		<value>エクスプローラー</value>
+	</data>
+	<data name="TerminalHereLabel.Text" xml:space="preserve">
+		<value>ターミナル</value>
+	</data>
+	<data name="OpenWithLabel.Text" xml:space="preserve">
+		<value>アプリで開く</value>
+	</data>
+
+	<!-- コミットログの列見出しと追加読み込み -->
+	<data name="CommitHeaderMessage.Text" xml:space="preserve">
+		<value>メッセージ</value>
+	</data>
+	<data name="CommitHeaderAuthor.Text" xml:space="preserve">
+		<value>作者</value>
+	</data>
+	<data name="CommitHeaderDate.Text" xml:space="preserve">
+		<value>日時</value>
+	</data>
+	<data name="LoadMoreCommitsLabel.Text" xml:space="preserve">
+		<value>これより前のコミットを読み込み</value>
+	</data>
+	<data name="MergeUpstreamLabel.Text" xml:space="preserve">
+		<value>取り込み</value>
+	</data>
+
+	<!-- コミット詳細ペイン -->
+	<data name="WorkingTreeChangesHeader.Text" xml:space="preserve">
+		<value>作業ツリーの変更</value>
+	</data>
+	<data name="CommitDetailAuthorLabel.Text" xml:space="preserve">
+		<value>作者</value>
+	</data>
+	<data name="CommitDetailCommitterLabel.Text" xml:space="preserve">
+		<value>コミッター</value>
+	</data>
+	<data name="CommitDetailParentsLabel.Text" xml:space="preserve">
+		<value>親</value>
+	</data>
+	<data name="CommitDetailShaLabel.Text" xml:space="preserve">
+		<value>コミット ID</value>
+	</data>
+	<data name="CopyShaButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>コミット ID をコピー</value>
+	</data>
+	<data name="AmendHeadButton.Content" xml:space="preserve">
+		<value>このコミットを修正</value>
+	</data>
+	<data name="ChangesEmptyText.Text" xml:space="preserve">
+		<value>変更されたファイルはありません</value>
+	</data>
+
+	<!-- コミット欄 -->
+	<data name="CommitIdentityMissingText.Text" xml:space="preserve">
+		<value>作者が未設定です。git config で user.name と user.email を設定してください。</value>
+	</data>
+	<data name="CommitMessageBox.PlaceholderText" xml:space="preserve">
+		<value>コミットメッセージ</value>
+	</data>
+	<data name="AmendCheckBox.Content" xml:space="preserve">
+		<value>直前のコミットを修正(--amend)</value>
+	</data>
+	<data name="CommitButton.Content" xml:space="preserve">
+		<value>コミット</value>
+	</data>
+
+	<!-- ステージ・差分の右クリックメニュー(コードで組み立てる) -->
+	<data name="MenuStageCount" xml:space="preserve">
+		<value>{0} 件をステージ</value>
+	</data>
+	<data name="MenuUnstageCount" xml:space="preserve">
+		<value>{0} 件をステージ解除</value>
+	</data>
+	<data name="MenuShowDiff" xml:space="preserve">
+		<value>差分を表示</value>
+	</data>
+	<data name="AppNotInstalled" xml:space="preserve">
+		<value>{0}(未インストール)</value>
+	</data>
+
+	<!-- タグの右クリックメニューと削除の確認(コードで組み立てる) -->
+	<data name="MenuCreateTag" xml:space="preserve">
+		<value>タグを付ける...</value>
+	</data>
+	<data name="MenuDeleteTagNamed" xml:space="preserve">
+		<value>タグ {0} を削除</value>
+	</data>
+	<data name="MenuDeleteTag" xml:space="preserve">
+		<value>タグを削除</value>
+	</data>
+	<data name="DeleteTagDialogTitle" xml:space="preserve">
+		<value>タグを削除</value>
+	</data>
+	<data name="DeleteTagDialogBody" xml:space="preserve">
+		<value>タグ {0} を削除しますか？</value>
+	</data>
+
+	<!-- ファイル一覧のツールバーと列見出し -->
+	<data name="NewFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>新規フォルダー</value>
+	</data>
+	<data name="ShowHiddenButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>隠しファイルを表示</value>
+	</data>
+	<data name="FileSearchBox.PlaceholderText" xml:space="preserve">
+		<value>ファイル名で絞り込み</value>
+	</data>
+	<data name="FilesViewDetails.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>詳細</value>
+	</data>
+	<data name="FilesViewThumbnails.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>サムネイル</value>
+	</data>
+	<data name="FilesHeaderName.Text" xml:space="preserve">
+		<value>名前</value>
+	</data>
+	<data name="FilesHeaderModified.Text" xml:space="preserve">
+		<value>更新日時</value>
+	</data>
+	<data name="FilesHeaderCreated.Text" xml:space="preserve">
+		<value>作成日時</value>
+	</data>
+	<data name="FilesHeaderAccessed.Text" xml:space="preserve">
+		<value>アクセス日時</value>
+	</data>
+	<data name="FilesHeaderSize.Text" xml:space="preserve">
+		<value>サイズ</value>
+	</data>
+	<data name="FilesHeaderOriginalLocation.Text" xml:space="preserve">
+		<value>元の場所</value>
+	</data>
+	<data name="FilesHeaderDeletedAt.Text" xml:space="preserve">
+		<value>削除日時</value>
+	</data>
+
+	<!-- ファイル一覧の列見出し(並び順つき。コードで出し分ける) -->
+	<data name="SortNameAsc" xml:space="preserve">
+		<value>名前 (A→Z)</value>
+	</data>
+	<data name="SortNameDesc" xml:space="preserve">
+		<value>名前 (Z→A)</value>
+	</data>
+	<data name="SortModifiedAsc" xml:space="preserve">
+		<value>更新日時 (古い順)</value>
+	</data>
+	<data name="SortModifiedDesc" xml:space="preserve">
+		<value>更新日時 (新しい順)</value>
+	</data>
+	<data name="SortCreatedAsc" xml:space="preserve">
+		<value>作成日時 (古い順)</value>
+	</data>
+	<data name="SortCreatedDesc" xml:space="preserve">
+		<value>作成日時 (新しい順)</value>
+	</data>
+	<data name="SortAccessedAsc" xml:space="preserve">
+		<value>アクセス日時 (古い順)</value>
+	</data>
+	<data name="SortAccessedDesc" xml:space="preserve">
+		<value>アクセス日時 (新しい順)</value>
+	</data>
+	<data name="SortSizeAsc" xml:space="preserve">
+		<value>サイズ (小さい順)</value>
+	</data>
+	<data name="SortSizeDesc" xml:space="preserve">
+		<value>サイズ (大きい順)</value>
+	</data>
+	<data name="SortOriginalLocationAsc" xml:space="preserve">
+		<value>元の場所 (A→Z)</value>
+	</data>
+	<data name="SortOriginalLocationDesc" xml:space="preserve">
+		<value>元の場所 (Z→A)</value>
+	</data>
+	<data name="SortDeletedAtAsc" xml:space="preserve">
+		<value>削除日時 (古い順)</value>
+	</data>
+	<data name="SortDeletedAtDesc" xml:space="preserve">
+		<value>削除日時 (新しい順)</value>
+	</data>
+
+	<!-- ファイル一覧の右クリックメニュー -->
+	<data name="MenuPasteBar.Label" xml:space="preserve">
+		<value>貼り付け</value>
+	</data>
+	<data name="MenuPasteBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>貼り付け</value>
+	</data>
+	<data name="MenuNewFolderBar.Label" xml:space="preserve">
+		<value>新規フォルダー</value>
+	</data>
+	<data name="MenuOpenInTerminalBar.Label" xml:space="preserve">
+		<value>ターミナルで開く</value>
+	</data>
+	<data name="MenuOpenWithBar.Label" xml:space="preserve">
+		<value>アプリで開く</value>
+	</data>
+	<data name="MenuCopyFolderPathBar.Label" xml:space="preserve">
+		<value>フォルダのパスをコピー</value>
+	</data>
+	<data name="MenuSortBar.Label" xml:space="preserve">
+		<value>並べ替え</value>
+	</data>
+	<data name="MenuShowHiddenBar.Label" xml:space="preserve">
+		<value>隠しファイルを表示</value>
+	</data>
+	<data name="MenuCutBar.Label" xml:space="preserve">
+		<value>切り取り</value>
+	</data>
+	<data name="MenuCutBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>切り取り</value>
+	</data>
+	<data name="MenuCopyBar.Label" xml:space="preserve">
+		<value>コピー</value>
+	</data>
+	<data name="MenuCopyBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>コピー</value>
+	</data>
+	<data name="MenuDuplicateBar.Label" xml:space="preserve">
+		<value>複製</value>
+	</data>
+	<data name="MenuDuplicateBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>複製</value>
+	</data>
+	<data name="MenuRenameBar.Label" xml:space="preserve">
+		<value>名前の変更</value>
+	</data>
+	<data name="MenuRenameBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>名前の変更</value>
+	</data>
+	<data name="MenuDeleteBar.Label" xml:space="preserve">
+		<value>削除</value>
+	</data>
+	<data name="MenuDeleteBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>削除</value>
+	</data>
+	<data name="MenuOpenBar.Label" xml:space="preserve">
+		<value>開く</value>
+	</data>
+	<data name="MenuOpenInExplorerBar.Label" xml:space="preserve">
+		<value>エクスプローラーで開く</value>
+	</data>
+	<data name="MenuCopyPathBar.Label" xml:space="preserve">
+		<value>ファイルパスのコピー</value>
+	</data>
+	<data name="MenuAddFavoriteBar.Label" xml:space="preserve">
+		<value>お気に入りに追加</value>
+	</data>
+
+	<!-- ごみ箱の右クリックメニュー -->
+	<data name="MenuRestoreBar.Label" xml:space="preserve">
+		<value>元に戻す</value>
+	</data>
+	<data name="MenuRestoreBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>元に戻す</value>
+	</data>
+	<data name="MenuDeletePermanentlyBar.Label" xml:space="preserve">
+		<value>完全に削除</value>
+	</data>
+	<data name="MenuDeletePermanentlyBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>完全に削除</value>
+	</data>
+	<data name="MenuOpenOriginalLocationBar.Label" xml:space="preserve">
+		<value>元の場所を開く</value>
+	</data>
+	<data name="MenuCopyOriginalPathBar.Label" xml:space="preserve">
+		<value>元のパスのコピー</value>
+	</data>
+	<data name="MenuEmptyRecycleBinBar.Label" xml:space="preserve">
+		<value>ごみ箱を空にする</value>
+	</data>
+	<data name="MenuEmptyRecycleBinBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>ごみ箱を空にする</value>
+	</data>
+
+	<!-- 開く操作の失敗と確認ダイアログ(コードで組み立てる) -->
+	<data name="StatusOpenFailed" xml:space="preserve">
+		<value>{0} を開けませんでした。</value>
+	</data>
+	<data name="StatusOpenTerminalFailed" xml:space="preserve">
+		<value>{0} をターミナルで開けませんでした。</value>
+	</data>
+	<data name="OpenWithAppTooltip" xml:space="preserve">
+		<value>{0}で開く</value>
+	</data>
+	<data name="RemoveFavoriteDialogTitle" xml:space="preserve">
+		<value>お気に入りから削除</value>
+	</data>
+	<data name="RemoveFavoriteDialogBody" xml:space="preserve">
+		<value>{0} をお気に入りから削除しますか？</value>
+	</data>
+	<data name="DeleteDialogTitle" xml:space="preserve">
+		<value>削除の確認</value>
+	</data>
+	<data name="DeleteDialogBodyFolder" xml:space="preserve">
+		<value>{0} を中身ごとごみ箱へ移動しますか？</value>
+	</data>
+	<data name="DeleteDialogBodyFile" xml:space="preserve">
+		<value>{0} をごみ箱へ移動しますか？</value>
+	</data>
+	<data name="DeleteDialogBodyMultiple" xml:space="preserve">
+		<value>これらの {0} 個の項目をごみ箱へ移動しますか？</value>
+	</data>
+	<data name="DeleteDialogDetailPath" xml:space="preserve">
+		<value>フルパス</value>
+	</data>
+	<data name="DeleteDialogMoreItems" xml:space="preserve">
+		<value>ほか {0} 個の項目</value>
+	</data>
+	<data name="DeleteDialogTotalSize" xml:space="preserve">
+		<value>合計サイズ</value>
+	</data>
+	<data name="DeleteDialogTotalSizeExcludingFolders" xml:space="preserve">
+		<value>{0}（フォルダーを除く）</value>
+	</data>
+	<data name="DialogDelete" xml:space="preserve">
+		<value>削除</value>
+	</data>
+	<data name="DialogCancel" xml:space="preserve">
+		<value>キャンセル</value>
+	</data>
+
+	<!-- コミット修正(amend)ダイアログ -->
+	<data name="AmendDialog.Title" xml:space="preserve">
+		<value>コミットを修正</value>
+	</data>
+	<data name="AmendDialog.PrimaryButtonText" xml:space="preserve">
+		<value>修正する</value>
+	</data>
+	<data name="AmendDialog.CloseButtonText" xml:space="preserve">
+		<value>キャンセル</value>
+	</data>
+	<data name="AmendMessageBox.PlaceholderText" xml:space="preserve">
+		<value>コミットメッセージ</value>
+	</data>
+	<data name="AmendStagedNotice" xml:space="preserve">
+		<value>ステージ済みの {0} 件の変更も、このコミットへ取り込まれます。</value>
+	</data>
+
+	<!-- タグ付けダイアログ -->
+	<data name="TagDialog.Title" xml:space="preserve">
+		<value>タグを付ける</value>
+	</data>
+	<data name="TagDialog.PrimaryButtonText" xml:space="preserve">
+		<value>付ける</value>
+	</data>
+	<data name="TagDialog.CloseButtonText" xml:space="preserve">
+		<value>キャンセル</value>
+	</data>
+	<data name="TagNameBox.PlaceholderText" xml:space="preserve">
+		<value>タグ名 (例: v1.0.0)</value>
+	</data>
+	<data name="TagLightweightCheck.Content" xml:space="preserve">
+		<value>軽量タグにする (注釈を付けない)</value>
+	</data>
+	<data name="TagMessageBox.PlaceholderText" xml:space="preserve">
+		<value>注釈 (省略可)</value>
+	</data>
+
+	<!-- 外部アプリの起動失敗(コードで組み立てる) -->
+	<data name="AppNotFound" xml:space="preserve">
+		<value>{0} が見つかりませんでした。インストールされているか確認してください。</value>
+	</data>
+	<data name="OpenWithAppFailed" xml:space="preserve">
+		<value>{0} を {1} で開けませんでした。</value>
+	</data>
+	<data name="DiffOpenFailed" xml:space="preserve">
+		<value>差分を {0} で開けませんでした。</value>
+	</data>
+</root>

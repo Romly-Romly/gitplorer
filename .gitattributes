@@ -1,0 +1,8 @@
+# テキストファイルは改行を自動正規化する。リポジトリには LF で保存し、作業ツリーの改行も LF に統一する。
+* text=auto eol=lf
+
+# 画像・アイコンはバイナリとして扱い、改行正規化の対象から外す。
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary

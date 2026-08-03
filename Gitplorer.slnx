@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Gitplorer.App/Gitplorer.App.csproj" />
+  <Project Path="Gitplorer.Core/Gitplorer.Core.csproj" />
+</Solution>

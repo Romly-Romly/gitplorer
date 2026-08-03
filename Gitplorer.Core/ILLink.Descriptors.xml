@@ -1,0 +1,10 @@
+<!--
+	トリム(PublishTrimmed)からモデル型を丸ごと保護する ILLink 記述子。
+	XAML の GroupStyle.HeaderTemplate では x:Bind を使えず {Binding} で束縛しており、{Binding} は実行時リフレクションで名前解決するため、トリマーからは使用が見えない。放置すると {Binding} からしか読まれないゲッターが削られ、配布版でグループ見出しが黙って空になる。
+	個別の型を列挙すると束縛の追加のたびに漏れが生じるため、表示用モデルの名前空間を一括で保護する。
+-->
+<linker>
+	<assembly fullname="Gitplorer.Core">
+		<type fullname="Gitplorer.Core.Models.*" preserve="all" />
+	</assembly>
+</linker>

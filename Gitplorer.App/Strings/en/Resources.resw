@@ -1,0 +1,634 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+	<xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+		<xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+		<xsd:element name="root" msdata:IsDataSet="true">
+			<xsd:complexType>
+				<xsd:choice maxOccurs="unbounded">
+					<xsd:element name="metadata">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" />
+							</xsd:sequence>
+							<xsd:attribute name="name" use="required" type="xsd:string" />
+							<xsd:attribute name="type" type="xsd:string" />
+							<xsd:attribute name="mimetype" type="xsd:string" />
+							<xsd:attribute ref="xml:space" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="assembly">
+						<xsd:complexType>
+							<xsd:attribute name="alias" type="xsd:string" />
+							<xsd:attribute name="name" type="xsd:string" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="data">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+								<xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+							</xsd:sequence>
+							<xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+							<xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+							<xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+							<xsd:attribute ref="xml:space" />
+						</xsd:complexType>
+					</xsd:element>
+					<xsd:element name="resheader">
+						<xsd:complexType>
+							<xsd:sequence>
+								<xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+							</xsd:sequence>
+							<xsd:attribute name="name" type="xsd:string" use="required" />
+						</xsd:complexType>
+					</xsd:element>
+				</xsd:choice>
+			</xsd:complexType>
+		</xsd:element>
+	</xsd:schema>
+	<resheader name="resmimetype">
+		<value>text/microsoft-resx</value>
+	</resheader>
+	<resheader name="version">
+		<value>2.0</value>
+	</resheader>
+	<resheader name="reader">
+		<value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<resheader name="writer">
+		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+
+	<!-- Title bar -->
+	<data name="SettingsTitle" xml:space="preserve">
+		<value>Settings</value>
+	</data>
+
+	<!-- Settings page: categories -->
+	<data name="NavGeneral.Content" xml:space="preserve">
+		<value>General</value>
+	</data>
+	<data name="NavAbout.Content" xml:space="preserve">
+		<value>About</value>
+	</data>
+
+	<!-- Settings page: general -->
+	<data name="SettingsGeneralHeader.Text" xml:space="preserve">
+		<value>General</value>
+	</data>
+	<data name="SettingsThemeCard.Header" xml:space="preserve">
+		<value>App theme</value>
+	</data>
+	<data name="SettingsThemeCard.Description" xml:space="preserve">
+		<value>Choose the color scheme for the whole window.</value>
+	</data>
+	<data name="SettingsThemeLight.Content" xml:space="preserve">
+		<value>Light</value>
+	</data>
+	<data name="SettingsThemeDark.Content" xml:space="preserve">
+		<value>Dark</value>
+	</data>
+	<data name="SettingsThemeSystem.Content" xml:space="preserve">
+		<value>Use system setting</value>
+	</data>
+	<data name="SettingsLanguageCard.Header" xml:space="preserve">
+		<value>Display language</value>
+	</data>
+	<data name="SettingsLanguageCard.Description" xml:space="preserve">
+		<value>Choose the language used in the app. A restart is required to apply the change.</value>
+	</data>
+	<data name="SettingsLanguageSystem.Content" xml:space="preserve">
+		<value>Match system</value>
+	</data>
+
+	<!-- Settings page: about -->
+	<data name="SettingsAboutHeader.Text" xml:space="preserve">
+		<value>About</value>
+	</data>
+
+	<!-- Restart confirmation for a display language change -->
+	<data name="RestartPromptTitle" xml:space="preserve">
+		<value>Restart required</value>
+	</data>
+	<data name="RestartPromptBody" xml:space="preserve">
+		<value>The display language change takes effect after the app is restarted. Restart now?</value>
+	</data>
+	<data name="RestartNow" xml:space="preserve">
+		<value>Restart now</value>
+	</data>
+	<data name="RestartLater" xml:space="preserve">
+		<value>Later</value>
+	</data>
+
+	<!-- Navigation buttons and their visibility menu -->
+	<data name="NavigateBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Back</value>
+	</data>
+	<data name="NavigateForwardButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Forward</value>
+	</data>
+	<data name="NavigateUpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Up</value>
+	</data>
+	<data name="ToolBarMenuBackButton.Text" xml:space="preserve">
+		<value>Back button</value>
+	</data>
+	<data name="ToolBarMenuForwardButton.Text" xml:space="preserve">
+		<value>Forward button</value>
+	</data>
+	<data name="ToolBarMenuForwardDropDown.Text" xml:space="preserve">
+		<value>Forward button drop-down</value>
+	</data>
+	<data name="ToolBarMenuUpButton.Text" xml:space="preserve">
+		<value>Up button</value>
+	</data>
+	<data name="ToolBarMenuUpDropDown.Text" xml:space="preserve">
+		<value>Up button drop-down</value>
+	</data>
+	<data name="ToolBarMenuFavoriteButton.Text" xml:space="preserve">
+		<value>Favorite button</value>
+	</data>
+
+	<!-- Tooltip for the favorite toggle button (built in code) -->
+	<data name="FavoriteAddTooltip" xml:space="preserve">
+		<value>Add the current folder to favorites</value>
+	</data>
+	<data name="FavoriteRemoveTooltip" xml:space="preserve">
+		<value>Remove the current folder from favorites</value>
+	</data>
+
+	<!-- Address bar -->
+	<data name="AddressBarEditItem.Text" xml:space="preserve">
+		<value>Edit</value>
+	</data>
+	<data name="AddressBarCopyPathItem.Text" xml:space="preserve">
+		<value>Copy path</value>
+	</data>
+	<data name="PasteAndGo" xml:space="preserve">
+		<value>Paste and go</value>
+	</data>
+	<data name="PasteAndGoWithPath" xml:space="preserve">
+		<value>Paste and go to {0}</value>
+	</data>
+	<data name="CrumbRepositoryRootTooltip" xml:space="preserve">
+		<value>Root of a git repository</value>
+	</data>
+	<data name="CrumbSubmoduleRootTooltip" xml:space="preserve">
+		<value>Root of a git submodule</value>
+	</data>
+	<data name="NoSubfolders" xml:space="preserve">
+		<value>(No subfolders)</value>
+	</data>
+
+	<!-- Sidebar toolbar and pane headers -->
+	<data name="ToolBarTreeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Folder tree</value>
+	</data>
+	<data name="ToolBarFavoritesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Favorites</value>
+	</data>
+	<data name="ToolBarHistoryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>History</value>
+	</data>
+	<data name="ToolBarPlacesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Places</value>
+	</data>
+	<data name="ToolBarSidebarButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Show or hide the sidebar (Ctrl+B)</value>
+	</data>
+	<data name="ToolBarSettingsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Settings</value>
+	</data>
+	<data name="TreePaneHeader.Text" xml:space="preserve">
+		<value>Folders</value>
+	</data>
+	<data name="FavoritesPaneHeader.Text" xml:space="preserve">
+		<value>Favorites</value>
+	</data>
+	<data name="FavoritesTreeToggle.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Tree view</value>
+	</data>
+	<data name="HistoryPaneHeader.Text" xml:space="preserve">
+		<value>History</value>
+	</data>
+	<data name="PlacesPaneHeader.Text" xml:space="preserve">
+		<value>Places</value>
+	</data>
+
+	<!-- Context menu shared by the tree, favorites, history, and places panes -->
+	<data name="MenuOpenInExplorer.Text" xml:space="preserve">
+		<value>Open in Explorer</value>
+	</data>
+	<data name="MenuOpenInTerminal.Text" xml:space="preserve">
+		<value>Open in Terminal</value>
+	</data>
+	<data name="MenuOpenWith.Text" xml:space="preserve">
+		<value>Open with</value>
+	</data>
+	<data name="MenuCopyPath.Text" xml:space="preserve">
+		<value>Copy path</value>
+	</data>
+	<data name="MenuAddFavorite.Text" xml:space="preserve">
+		<value>Add to favorites</value>
+	</data>
+	<data name="MenuRemoveFavorite.Text" xml:space="preserve">
+		<value>Remove from favorites</value>
+	</data>
+	<data name="MenuRemoveHistory.Text" xml:space="preserve">
+		<value>Remove from history</value>
+	</data>
+
+	<!-- View selector and the shared toolbar of the client area -->
+	<data name="LogSelectorItem.Text" xml:space="preserve">
+		<value>Commit log</value>
+	</data>
+	<data name="FilesSelectorItem.Text" xml:space="preserve">
+		<value>Files</value>
+	</data>
+	<data name="RefPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Branches and tags</value>
+	</data>
+	<data name="RefSearchBox.PlaceholderText" xml:space="preserve">
+		<value>Filter by branch or tag name</value>
+	</data>
+	<data name="RefListEmptyText.Text" xml:space="preserve">
+		<value>No matching branches or tags</value>
+	</data>
+	<data name="RelatedPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Submodules and remotes</value>
+	</data>
+	<data name="RelatedPickerLabel.Text" xml:space="preserve">
+		<value>Related repositories</value>
+	</data>
+	<data name="RelatedListEmptyText.Text" xml:space="preserve">
+		<value>No submodules or remotes</value>
+	</data>
+	<data name="ExplorerHereLabel.Text" xml:space="preserve">
+		<value>Explorer</value>
+	</data>
+	<data name="TerminalHereLabel.Text" xml:space="preserve">
+		<value>Terminal</value>
+	</data>
+	<data name="OpenWithLabel.Text" xml:space="preserve">
+		<value>Open with</value>
+	</data>
+
+	<!-- Commit log column headers and load-more -->
+	<data name="CommitHeaderMessage.Text" xml:space="preserve">
+		<value>Message</value>
+	</data>
+	<data name="CommitHeaderAuthor.Text" xml:space="preserve">
+		<value>Author</value>
+	</data>
+	<data name="CommitHeaderDate.Text" xml:space="preserve">
+		<value>Date</value>
+	</data>
+	<data name="LoadMoreCommitsLabel.Text" xml:space="preserve">
+		<value>Load earlier commits</value>
+	</data>
+	<data name="MergeUpstreamLabel.Text" xml:space="preserve">
+		<value>Merge</value>
+	</data>
+
+	<!-- Commit detail pane -->
+	<data name="WorkingTreeChangesHeader.Text" xml:space="preserve">
+		<value>Working tree changes</value>
+	</data>
+	<data name="CommitDetailAuthorLabel.Text" xml:space="preserve">
+		<value>Author</value>
+	</data>
+	<data name="CommitDetailCommitterLabel.Text" xml:space="preserve">
+		<value>Committer</value>
+	</data>
+	<data name="CommitDetailParentsLabel.Text" xml:space="preserve">
+		<value>Parents</value>
+	</data>
+	<data name="CommitDetailShaLabel.Text" xml:space="preserve">
+		<value>Commit ID</value>
+	</data>
+	<data name="CopyShaButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Copy commit ID</value>
+	</data>
+	<data name="AmendHeadButton.Content" xml:space="preserve">
+		<value>Amend this commit</value>
+	</data>
+	<data name="ChangesEmptyText.Text" xml:space="preserve">
+		<value>No changed files</value>
+	</data>
+
+	<!-- Commit composer -->
+	<data name="CommitIdentityMissingText.Text" xml:space="preserve">
+		<value>The author identity is not set. Set user.name and user.email with git config.</value>
+	</data>
+	<data name="CommitMessageBox.PlaceholderText" xml:space="preserve">
+		<value>Commit message</value>
+	</data>
+	<data name="AmendCheckBox.Content" xml:space="preserve">
+		<value>Amend the last commit (--amend)</value>
+	</data>
+	<data name="CommitButton.Content" xml:space="preserve">
+		<value>Commit</value>
+	</data>
+
+	<!-- Stage and diff context menus (built in code) -->
+	<data name="MenuStageCount" xml:space="preserve">
+		<value>Stage {0} files</value>
+	</data>
+	<data name="MenuUnstageCount" xml:space="preserve">
+		<value>Unstage {0} files</value>
+	</data>
+	<data name="MenuShowDiff" xml:space="preserve">
+		<value>Show diff</value>
+	</data>
+	<data name="AppNotInstalled" xml:space="preserve">
+		<value>{0} (not installed)</value>
+	</data>
+
+	<!-- Tag context menu and delete confirmation (built in code) -->
+	<data name="MenuCreateTag" xml:space="preserve">
+		<value>Add tag...</value>
+	</data>
+	<data name="MenuDeleteTagNamed" xml:space="preserve">
+		<value>Delete tag {0}</value>
+	</data>
+	<data name="MenuDeleteTag" xml:space="preserve">
+		<value>Delete tag</value>
+	</data>
+	<data name="DeleteTagDialogTitle" xml:space="preserve">
+		<value>Delete tag</value>
+	</data>
+	<data name="DeleteTagDialogBody" xml:space="preserve">
+		<value>Delete the tag {0}?</value>
+	</data>
+
+	<!-- File list toolbar and column headers -->
+	<data name="NewFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>New folder</value>
+	</data>
+	<data name="ShowHiddenButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Show hidden files</value>
+	</data>
+	<data name="FileSearchBox.PlaceholderText" xml:space="preserve">
+		<value>Filter by file name</value>
+	</data>
+	<data name="FilesViewDetails.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Details</value>
+	</data>
+	<data name="FilesViewThumbnails.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Thumbnails</value>
+	</data>
+	<data name="FilesHeaderName.Text" xml:space="preserve">
+		<value>Name</value>
+	</data>
+	<data name="FilesHeaderModified.Text" xml:space="preserve">
+		<value>Date modified</value>
+	</data>
+	<data name="FilesHeaderCreated.Text" xml:space="preserve">
+		<value>Date created</value>
+	</data>
+	<data name="FilesHeaderAccessed.Text" xml:space="preserve">
+		<value>Date accessed</value>
+	</data>
+	<data name="FilesHeaderSize.Text" xml:space="preserve">
+		<value>Size</value>
+	</data>
+	<data name="FilesHeaderOriginalLocation.Text" xml:space="preserve">
+		<value>Original location</value>
+	</data>
+	<data name="FilesHeaderDeletedAt.Text" xml:space="preserve">
+		<value>Date deleted</value>
+	</data>
+
+	<!-- File list column headers with sort direction (built in code) -->
+	<data name="SortNameAsc" xml:space="preserve">
+		<value>Name (A→Z)</value>
+	</data>
+	<data name="SortNameDesc" xml:space="preserve">
+		<value>Name (Z→A)</value>
+	</data>
+	<data name="SortModifiedAsc" xml:space="preserve">
+		<value>Date modified (oldest first)</value>
+	</data>
+	<data name="SortModifiedDesc" xml:space="preserve">
+		<value>Date modified (newest first)</value>
+	</data>
+	<data name="SortCreatedAsc" xml:space="preserve">
+		<value>Date created (oldest first)</value>
+	</data>
+	<data name="SortCreatedDesc" xml:space="preserve">
+		<value>Date created (newest first)</value>
+	</data>
+	<data name="SortAccessedAsc" xml:space="preserve">
+		<value>Date accessed (oldest first)</value>
+	</data>
+	<data name="SortAccessedDesc" xml:space="preserve">
+		<value>Date accessed (newest first)</value>
+	</data>
+	<data name="SortSizeAsc" xml:space="preserve">
+		<value>Size (smallest first)</value>
+	</data>
+	<data name="SortSizeDesc" xml:space="preserve">
+		<value>Size (largest first)</value>
+	</data>
+	<data name="SortOriginalLocationAsc" xml:space="preserve">
+		<value>Original location (A→Z)</value>
+	</data>
+	<data name="SortOriginalLocationDesc" xml:space="preserve">
+		<value>Original location (Z→A)</value>
+	</data>
+	<data name="SortDeletedAtAsc" xml:space="preserve">
+		<value>Date deleted (oldest first)</value>
+	</data>
+	<data name="SortDeletedAtDesc" xml:space="preserve">
+		<value>Date deleted (newest first)</value>
+	</data>
+
+	<!-- File list context menus -->
+	<data name="MenuPasteBar.Label" xml:space="preserve">
+		<value>Paste</value>
+	</data>
+	<data name="MenuPasteBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Paste</value>
+	</data>
+	<data name="MenuNewFolderBar.Label" xml:space="preserve">
+		<value>New folder</value>
+	</data>
+	<data name="MenuOpenInTerminalBar.Label" xml:space="preserve">
+		<value>Open in Terminal</value>
+	</data>
+	<data name="MenuOpenWithBar.Label" xml:space="preserve">
+		<value>Open with</value>
+	</data>
+	<data name="MenuCopyFolderPathBar.Label" xml:space="preserve">
+		<value>Copy folder path</value>
+	</data>
+	<data name="MenuSortBar.Label" xml:space="preserve">
+		<value>Sort by</value>
+	</data>
+	<data name="MenuShowHiddenBar.Label" xml:space="preserve">
+		<value>Show hidden files</value>
+	</data>
+	<data name="MenuCutBar.Label" xml:space="preserve">
+		<value>Cut</value>
+	</data>
+	<data name="MenuCutBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Cut</value>
+	</data>
+	<data name="MenuCopyBar.Label" xml:space="preserve">
+		<value>Copy</value>
+	</data>
+	<data name="MenuCopyBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Copy</value>
+	</data>
+	<data name="MenuDuplicateBar.Label" xml:space="preserve">
+		<value>Duplicate</value>
+	</data>
+	<data name="MenuDuplicateBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Duplicate</value>
+	</data>
+	<data name="MenuRenameBar.Label" xml:space="preserve">
+		<value>Rename</value>
+	</data>
+	<data name="MenuRenameBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Rename</value>
+	</data>
+	<data name="MenuDeleteBar.Label" xml:space="preserve">
+		<value>Delete</value>
+	</data>
+	<data name="MenuDeleteBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Delete</value>
+	</data>
+	<data name="MenuOpenBar.Label" xml:space="preserve">
+		<value>Open</value>
+	</data>
+	<data name="MenuOpenInExplorerBar.Label" xml:space="preserve">
+		<value>Open in Explorer</value>
+	</data>
+	<data name="MenuCopyPathBar.Label" xml:space="preserve">
+		<value>Copy file path</value>
+	</data>
+	<data name="MenuAddFavoriteBar.Label" xml:space="preserve">
+		<value>Add to favorites</value>
+	</data>
+
+	<!-- ごみ箱の右クリックメニュー -->
+	<data name="MenuRestoreBar.Label" xml:space="preserve">
+		<value>Restore</value>
+	</data>
+	<data name="MenuRestoreBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Restore</value>
+	</data>
+	<data name="MenuDeletePermanentlyBar.Label" xml:space="preserve">
+		<value>Delete permanently</value>
+	</data>
+	<data name="MenuDeletePermanentlyBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Delete permanently</value>
+	</data>
+	<data name="MenuOpenOriginalLocationBar.Label" xml:space="preserve">
+		<value>Open original location</value>
+	</data>
+	<data name="MenuCopyOriginalPathBar.Label" xml:space="preserve">
+		<value>Copy original path</value>
+	</data>
+	<data name="MenuEmptyRecycleBinBar.Label" xml:space="preserve">
+		<value>Empty Recycle Bin</value>
+	</data>
+	<data name="MenuEmptyRecycleBinBar.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Empty Recycle Bin</value>
+	</data>
+
+	<!-- Failures of open operations and confirmation dialogs (built in code) -->
+	<data name="StatusOpenFailed" xml:space="preserve">
+		<value>Couldn't open {0}.</value>
+	</data>
+	<data name="StatusOpenTerminalFailed" xml:space="preserve">
+		<value>Couldn't open {0} in the terminal.</value>
+	</data>
+	<data name="OpenWithAppTooltip" xml:space="preserve">
+		<value>Open with {0}</value>
+	</data>
+	<data name="RemoveFavoriteDialogTitle" xml:space="preserve">
+		<value>Remove from favorites</value>
+	</data>
+	<data name="RemoveFavoriteDialogBody" xml:space="preserve">
+		<value>Remove {0} from favorites?</value>
+	</data>
+	<data name="DeleteDialogTitle" xml:space="preserve">
+		<value>Confirm deletion</value>
+	</data>
+	<data name="DeleteDialogBodyFolder" xml:space="preserve">
+		<value>Move {0} and its contents to the Recycle Bin?</value>
+	</data>
+	<data name="DeleteDialogBodyFile" xml:space="preserve">
+		<value>Move {0} to the Recycle Bin?</value>
+	</data>
+	<data name="DeleteDialogBodyMultiple" xml:space="preserve">
+		<value>Move these {0} items to the Recycle Bin?</value>
+	</data>
+	<data name="DeleteDialogDetailPath" xml:space="preserve">
+		<value>Full path</value>
+	</data>
+	<data name="DeleteDialogMoreItems" xml:space="preserve">
+		<value>and {0} more items</value>
+	</data>
+	<data name="DeleteDialogTotalSize" xml:space="preserve">
+		<value>Total size</value>
+	</data>
+	<data name="DeleteDialogTotalSizeExcludingFolders" xml:space="preserve">
+		<value>{0} (excluding folders)</value>
+	</data>
+	<data name="DialogDelete" xml:space="preserve">
+		<value>Delete</value>
+	</data>
+	<data name="DialogCancel" xml:space="preserve">
+		<value>Cancel</value>
+	</data>
+
+	<!-- Amend dialog -->
+	<data name="AmendDialog.Title" xml:space="preserve">
+		<value>Amend commit</value>
+	</data>
+	<data name="AmendDialog.PrimaryButtonText" xml:space="preserve">
+		<value>Amend</value>
+	</data>
+	<data name="AmendDialog.CloseButtonText" xml:space="preserve">
+		<value>Cancel</value>
+	</data>
+	<data name="AmendMessageBox.PlaceholderText" xml:space="preserve">
+		<value>Commit message</value>
+	</data>
+	<data name="AmendStagedNotice" xml:space="preserve">
+		<value>The {0} staged changes will also be included in this commit.</value>
+	</data>
+
+	<!-- Tag dialog -->
+	<data name="TagDialog.Title" xml:space="preserve">
+		<value>Add tag</value>
+	</data>
+	<data name="TagDialog.PrimaryButtonText" xml:space="preserve">
+		<value>Add</value>
+	</data>
+	<data name="TagDialog.CloseButtonText" xml:space="preserve">
+		<value>Cancel</value>
+	</data>
+	<data name="TagNameBox.PlaceholderText" xml:space="preserve">
+		<value>Tag name (e.g. v1.0.0)</value>
+	</data>
+	<data name="TagLightweightCheck.Content" xml:space="preserve">
+		<value>Create a lightweight tag (no annotation)</value>
+	</data>
+	<data name="TagMessageBox.PlaceholderText" xml:space="preserve">
+		<value>Annotation (optional)</value>
+	</data>
+
+	<!-- External app launch failures (built in code) -->
+	<data name="AppNotFound" xml:space="preserve">
+		<value>{0} was not found. Check that it is installed.</value>
+	</data>
+	<data name="OpenWithAppFailed" xml:space="preserve">
+		<value>Couldn't open {0} with {1}.</value>
+	</data>
+	<data name="DiffOpenFailed" xml:space="preserve">
+		<value>Couldn't open the diff with {0}.</value>
+	</data>
+</root>

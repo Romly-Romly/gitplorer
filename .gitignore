@@ -1,0 +1,28 @@
+# ビルド出力・中間ファイル
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio / Rider の作業フォルダーとユーザー固有の設定
+.vs/
+.idea/
+*.user
+*.suo
+
+# MSIX パッケージ成果物
+AppPackages/
+BundleArtifacts/
+*.appx
+*.appxbundle
+*.msix
+*.msixbundle
+
+# ビルドログ
+*.binlog
+
+# 配布用 zip の出力先 (_tools/Publish.ps1 が生成する)
+dist/
+
+# 図案の編集ツールが作る作業ファイル (FreeCAD の日時付きバックアップと復旧用コピー、Affinity が編集中に置くロック)
+*.FCBak
+*.FCStd1
+*~lock~

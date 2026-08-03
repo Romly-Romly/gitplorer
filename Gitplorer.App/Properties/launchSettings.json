@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Gitplorer.App (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Gitplorer.App (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

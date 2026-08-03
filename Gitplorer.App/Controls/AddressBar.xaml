@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+	x:Class="Gitplorer_App.Controls.AddressBar"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	mc:Ignorable="d">
+
+	<UserControl.Resources>
+		<Style
+			x:Key="CrumbButtonStyle"
+			BasedOn="{StaticResource DefaultButtonStyle}"
+			TargetType="Button">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+			<Setter Property="MinWidth" Value="0" />
+			<Setter Property="Padding" Value="6,4" />
+		</Style>
+		<Style
+			x:Key="CrumbChevronStyle"
+			BasedOn="{StaticResource DefaultButtonStyle}"
+			TargetType="Button">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+			<Setter Property="MinWidth" Value="0" />
+			<Setter Property="Padding" Value="3,4" />
+			<Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+		</Style>
+
+		<!-- git リポジトリの根である階層に添える印。コミットログは根に立ったときだけ表示するため、パスのどこに根があるかをこの印で示す。パンくずはコードで組み立てるため、テンプレートとして持ち、必要な片だけ実体化する。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。 -->
+		<DataTemplate x:Key="CrumbRepositoryMarkTemplate">
+			<Viewbox
+				Width="12"
+				Height="12"
+				VerticalAlignment="Center">
+				<Path
+					Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+					Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+			</Viewbox>
+		</DataTemplate>
+
+		<!-- サブモジュールの根である階層に添える印。独立したリポジトリと見分けられるよう、同じ枝形を「親リポジトリの器」を表す角丸の枠で囲んだ形にする。 -->
+		<DataTemplate x:Key="CrumbSubmoduleMarkTemplate">
+			<Border
+				Width="12"
+				Height="12"
+				VerticalAlignment="Center"
+				BorderBrush="{ThemeResource AccentTextFillColorPrimaryBrush}"
+				BorderThickness="1"
+				CornerRadius="3">
+				<Viewbox
+					Width="8"
+					Height="8"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center">
+					<Path
+						Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
+						Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+				</Viewbox>
+			</Border>
+		</DataTemplate>
+	</UserControl.Resources>
+
+	<Border
+		x:Name="ContainerBorder"
+		MinHeight="36"
+		Background="{ThemeResource ControlFillColorDefaultBrush}"
+		BorderBrush="{ThemeResource TextControlBorderBrush}"
+		BorderThickness="1"
+		CornerRadius="{ThemeResource ControlCornerRadius}">
+
+		<!-- アドレスバーの右クリックメニュー。「貼り付けて移動」はクリップボードのパスをラベルに掲げ、中身がパスとして有効なときだけ押せる。判定とラベルはメニューを開くたびに組み直す。 -->
+		<Border.ContextFlyout>
+			<MenuFlyout Opening="AddressBarMenu_Opening">
+				<MenuFlyoutItem x:Uid="AddressBarEditItem" Click="EditMenuItem_Click">
+					<MenuFlyoutItem.Icon>
+						<FontIcon Glyph="&#xE70F;" />
+					</MenuFlyoutItem.Icon>
+				</MenuFlyoutItem>
+				<MenuFlyoutItem
+					x:Uid="AddressBarCopyPathItem"
+					x:Name="CopyPathMenuItem"
+					Click="CopyPathMenuItem_Click">
+					<MenuFlyoutItem.Icon>
+						<FontIcon Glyph="&#xE8C8;" />
+					</MenuFlyoutItem.Icon>
+				</MenuFlyoutItem>
+				<!-- 文言はメニューを開くたびにコードビハインドがクリップボードの中身に合わせて組み直すため、ここでは持たない。 -->
+				<MenuFlyoutItem
+					x:Name="PasteAndGoMenuItem"
+					Click="PasteAndGoMenuItem_Click"
+					IsEnabled="False">
+					<MenuFlyoutItem.Icon>
+						<FontIcon Glyph="&#xE77F;" />
+					</MenuFlyoutItem.Icon>
+				</MenuFlyoutItem>
+			</MenuFlyout>
+		</Border.ContextFlyout>
+
+		<Grid>
+			<!-- 表示モード: パンくず。各片の右のシェブロンでその階層の子フォルダーを一覧する。空き領域のクリックで編集モードへ入る。 -->
+			<ScrollViewer
+				x:Name="BreadcrumbHost"
+				Background="Transparent"
+				HorizontalScrollBarVisibility="Hidden"
+				HorizontalScrollMode="Auto"
+				Tapped="BreadcrumbHost_Tapped"
+				VerticalScrollBarVisibility="Disabled"
+				VerticalScrollMode="Disabled">
+				<StackPanel
+					x:Name="BreadcrumbPanel"
+					Margin="6,0"
+					VerticalAlignment="Center"
+					Orientation="Horizontal" />
+			</ScrollViewer>
+
+			<!-- 編集モード: パスの手入力。Enter で確定し、Esc やフォーカス喪失で取り消す。 -->
+			<AutoSuggestBox
+				x:Name="PathBox"
+				Margin="4,2"
+				VerticalAlignment="Center"
+				KeyDown="PathBox_KeyDown"
+				LostFocus="PathBox_LostFocus"
+				QuerySubmitted="PathBox_QuerySubmitted"
+				TextChanged="PathBox_TextChanged"
+				Visibility="Collapsed">
+				<AutoSuggestBox.Resources>
+					<!-- 内側 TextBox の背景を全状態で透過にし、器の Border に溶け込ませる。 -->
+					<SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+					<SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+					<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+					<SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+
+					<!-- フォーカス時のアクセント下線を消し、器の枠との二重線を無くす。 -->
+					<Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+					<Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+				</AutoSuggestBox.Resources>
+			</AutoSuggestBox>
+		</Grid>
+	</Border>
+</UserControl>
