@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Romly
 
+using Gitplorer.Core.Services;
+
 namespace Gitplorer.Core.ViewModels;
 
 /// <summary>
-/// コマンドライン引数から読み取った起動時の指示。起動時に表示するフォルダー、クライアント領域の最初のビュー、サイドバーの表示状態を外部から指定できるようにする。
+/// ウィンドウを 1 枚開くときの指示。表示するフォルダー、クライアント領域の最初のビュー、サイドバーの表示状態、引き継ぐセッション状態を指定できる。コマンドライン引数から読み取るほか、起動時のセッション復元や新しいウィンドウを開く操作でも組み立てる。
 /// </summary>
 public sealed class StartupOptions
 {
@@ -22,6 +24,11 @@ public sealed class StartupOptions
 	/// 起動時にサイドバーを表示するかどうか。指定が無いときは null で、その場合は前回のセッションの表示状態に従う。
 	/// </summary>
 	public bool? SidebarVisible { get; init; }
+
+	/// <summary>
+	/// このウィンドウが引き継ぐセッション状態。セッション復元では記録済みの状態(採番済み)を、新しいウィンドウを開く操作では開き元の状態の写し(未採番)を渡す。null なら引き継ぐものが無く、既定の設えで開く。
+	/// </summary>
+	public WindowSessionState? SessionState { get; init; }
 
 
 

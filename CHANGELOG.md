@@ -2,6 +2,32 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.5.0 — 2026/08/17
+
+### Added
+
+- Create a branch from the commit context menu (limited to creation without checkout).
+- Switch branches from the branch context menu (limited to cases where no uncommitted changes would be overwritten).
+- Added "Open in new window" to folder context menus.
+- Added a "Folders first" toggle button.
+- Exit the app, closing all windows, from the title bar hamburger menu. The windows are restored on the next launch.
+- Added "Copy folder name" ("Copy file name" in the file list) to the context menus that have "Copy path". With multiple items selected in the file list, the names are copied separated by newlines.
+
+### Changed
+
+- The window title now shows the current folder name, so multiple windows can be told apart in the taskbar and the Alt+Tab list.
+- "Open" in the file list context menu is now bold to show that it is the default action, the same as double-clicking.
+
+### Fixed
+
+- Fixed file operation shortcuts such as Ctrl+C/X/V/D triggering while a file name is being edited.
+- Fixed rename failures looking as if nothing had happened, with no error shown. The reason for the failure is now shown in a dialog.
+- Fixed renames that change only letter case being wrongly rejected as a duplicate name.
+- Fixed favorites and history entries pointing to a renamed folder, or to anything under it, keeping the old path.
+- Fixed nothing happening when the destination of a jump from favorites, history, the address bar, etc. is missing. A dialog now reports it, and favorites and history ask whether to remove the entry that lost its destination.
+- Fixed the name edit box sometimes not receiving focus right after creating a folder with "New folder".
+- Fixed icons for places such as Desktop, Documents, and the Recycle Bin staying missing until the app is restarted, once fetching them has failed.
+
 ## 0.1.0 — 2026/08/04
 
 - Initial release.

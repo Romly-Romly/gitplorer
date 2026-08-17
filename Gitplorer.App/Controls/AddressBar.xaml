@@ -70,9 +70,18 @@
 		BorderThickness="1"
 		CornerRadius="{ThemeResource ControlCornerRadius}">
 
-		<!-- アドレスバーの右クリックメニュー。「貼り付けて移動」はクリップボードのパスをラベルに掲げ、中身がパスとして有効なときだけ押せる。判定とラベルはメニューを開くたびに組み直す。 -->
+		<!-- アドレスバーの右クリックメニュー。「新しいウィンドウで開く」「パスをコピー」「フォルダー名をコピー」は現在地が定まっているときだけ押せる。「貼り付けて移動」はクリップボードのパスをラベルに掲げ、中身がパスとして有効なときだけ押せる。判定とラベルはメニューを開くたびに組み直す。 -->
 		<Border.ContextFlyout>
 			<MenuFlyout Opening="AddressBarMenu_Opening">
+				<MenuFlyoutItem
+					x:Uid="MenuOpenInNewWindow"
+					x:Name="OpenInNewWindowMenuItem"
+					Click="OpenInNewWindowMenuItem_Click">
+					<MenuFlyoutItem.Icon>
+						<FontIcon Glyph="&#xE8A7;" />
+					</MenuFlyoutItem.Icon>
+				</MenuFlyoutItem>
+				<MenuFlyoutSeparator />
 				<MenuFlyoutItem x:Uid="AddressBarEditItem" Click="EditMenuItem_Click">
 					<MenuFlyoutItem.Icon>
 						<FontIcon Glyph="&#xE70F;" />
@@ -82,6 +91,14 @@
 					x:Uid="AddressBarCopyPathItem"
 					x:Name="CopyPathMenuItem"
 					Click="CopyPathMenuItem_Click">
+					<MenuFlyoutItem.Icon>
+						<FontIcon Glyph="&#xE8C8;" />
+					</MenuFlyoutItem.Icon>
+				</MenuFlyoutItem>
+				<MenuFlyoutItem
+					x:Uid="AddressBarCopyNameItem"
+					x:Name="CopyNameMenuItem"
+					Click="CopyNameMenuItem_Click">
 					<MenuFlyoutItem.Icon>
 						<FontIcon Glyph="&#xE8C8;" />
 					</MenuFlyoutItem.Icon>

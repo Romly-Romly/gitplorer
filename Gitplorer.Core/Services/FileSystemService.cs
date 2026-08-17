@@ -174,16 +174,16 @@ public sealed class FileSystemService
 
 
 	/// <summary>
-	/// 指定した項目を新しい名前へ改名する。同じ親フォルダー内での名前変更のみを扱う。名前が空、区切り記号や無効な文字を含む、または同名の項目が既に存在する場合は改名せず null を返す。
+	/// 指定した項目を新しい名前へ改名する。同じ親フォルダー内での名前変更のみを扱う。名前が空、区切り記号や無効な文字を含む、または同名の項目が既に存在する場合は改名せず、その理由を結果に区分して返す。ファイルシステム操作が失敗した場合は、OS が報せた詳細メッセージも結果へ添える。
 	/// </summary>
 	/// <param name="fullPath">改名対象の項目のフルパス。</param>
 	/// <param name="newName">新しい名前(パスではなく名前のみ)。</param>
-	/// <returns>改名後の項目を表す <see cref="FileSystemEntry"/>。改名しなかった、または失敗した場合は null。</returns>
-	public FileSystemEntry? Rename(string fullPath, string newName)
+	/// <returns>改名の結果。成功したときは改名後の項目を、失敗したときは理由の区分を持つ。</returns>
+	public RenameResult Rename(string fullPath, string newName)
 	{
 		if (string.IsNullOrWhiteSpace(newName) || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
 		{
-			return null;
+			return new RenameResult(null, RenameFailure.InvalidName, null);
 		}
 
 		try
@@ -191,13 +191,16 @@ public sealed class FileSystemService
 			var parent = Path.GetDirectoryName(fullPath);
 			if (string.IsNullOrEmpty(parent))
 			{
-				return null;
+				return new RenameResult(null, RenameFailure.Error, null);
 			}
 
 			var target = Path.Combine(parent, newName);
-			if (Path.Exists(target))
+
+			// Windows のファイルシステムは名前の大文字小文字を保存しつつ、検索では区別しない。そのため大文字小文字だけを変える改名では、改名先の存在確認が改名対象それ自身に一致してしまう。これは衝突ではなく正当な改名なので、存在確認を通さず移動へ進める。
+			var isCaseOnlyChange = string.Equals(Path.GetFileName(fullPath), newName, StringComparison.OrdinalIgnoreCase);
+			if (!isCaseOnlyChange && Path.Exists(target))
 			{
-				return null;
+				return new RenameResult(null, RenameFailure.AlreadyExists, null);
 			}
 
 			var isDirectory = Directory.Exists(fullPath);
@@ -210,11 +213,11 @@ public sealed class FileSystemService
 				File.Move(fullPath, target);
 			}
 
-			return BuildEntry(target, isDirectory);
+			return new RenameResult(BuildEntry(target, isDirectory), RenameFailure.None, null);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PathTooLongException or NotSupportedException)
 		{
-			return null;
+			return new RenameResult(null, RenameFailure.Error, ex.Message);
 		}
 	}
 

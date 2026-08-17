@@ -63,6 +63,9 @@
 	<data name="SettingsTitle" xml:space="preserve">
 		<value>Settings</value>
 	</data>
+	<data name="AppMenuExit.Text" xml:space="preserve">
+		<value>Exit app</value>
+	</data>
 
 	<!-- Settings page: categories -->
 	<data name="NavGeneral.Content" xml:space="preserve">
@@ -164,6 +167,9 @@
 	<data name="AddressBarCopyPathItem.Text" xml:space="preserve">
 		<value>Copy path</value>
 	</data>
+	<data name="AddressBarCopyNameItem.Text" xml:space="preserve">
+		<value>Copy folder name</value>
+	</data>
 	<data name="PasteAndGo" xml:space="preserve">
 		<value>Paste and go</value>
 	</data>
@@ -216,6 +222,9 @@
 	</data>
 
 	<!-- Context menu shared by the tree, favorites, history, and places panes -->
+	<data name="MenuOpenInNewWindow.Text" xml:space="preserve">
+		<value>Open in new window</value>
+	</data>
 	<data name="MenuOpenInExplorer.Text" xml:space="preserve">
 		<value>Open in Explorer</value>
 	</data>
@@ -227,6 +236,9 @@
 	</data>
 	<data name="MenuCopyPath.Text" xml:space="preserve">
 		<value>Copy path</value>
+	</data>
+	<data name="MenuCopyFolderName.Text" xml:space="preserve">
+		<value>Copy folder name</value>
 	</data>
 	<data name="MenuAddFavorite.Text" xml:space="preserve">
 		<value>Add to favorites</value>
@@ -360,6 +372,12 @@
 	<data name="DeleteTagDialogBody" xml:space="preserve">
 		<value>Delete the tag {0}?</value>
 	</data>
+	<data name="MenuCreateBranch" xml:space="preserve">
+		<value>Create branch here...</value>
+	</data>
+	<data name="MenuSwitchBranchNamed" xml:space="preserve">
+		<value>Switch to {0}</value>
+	</data>
 
 	<!-- File list toolbar and column headers -->
 	<data name="NewFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
@@ -367,6 +385,9 @@
 	</data>
 	<data name="ShowHiddenButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
 		<value>Show hidden files</value>
+	</data>
+	<data name="FoldersFirstButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>Folders first</value>
 	</data>
 	<data name="FileSearchBox.PlaceholderText" xml:space="preserve">
 		<value>Filter by file name</value>
@@ -462,6 +483,9 @@
 	<data name="MenuCopyFolderPathBar.Label" xml:space="preserve">
 		<value>Copy folder path</value>
 	</data>
+	<data name="MenuCopyFolderNameBar.Label" xml:space="preserve">
+		<value>Copy folder name</value>
+	</data>
 	<data name="MenuSortBar.Label" xml:space="preserve">
 		<value>Sort by</value>
 	</data>
@@ -501,11 +525,17 @@
 	<data name="MenuOpenBar.Label" xml:space="preserve">
 		<value>Open</value>
 	</data>
+	<data name="MenuOpenInNewWindowBar.Label" xml:space="preserve">
+		<value>Open in new window</value>
+	</data>
 	<data name="MenuOpenInExplorerBar.Label" xml:space="preserve">
 		<value>Open in Explorer</value>
 	</data>
 	<data name="MenuCopyPathBar.Label" xml:space="preserve">
 		<value>Copy file path</value>
+	</data>
+	<data name="MenuCopyFileNameBar.Label" xml:space="preserve">
+		<value>Copy file name</value>
 	</data>
 	<data name="MenuAddFavoriteBar.Label" xml:space="preserve">
 		<value>Add to favorites</value>
@@ -583,6 +613,28 @@
 	<data name="DialogCancel" xml:space="preserve">
 		<value>Cancel</value>
 	</data>
+	<data name="DialogOK" xml:space="preserve">
+		<value>OK</value>
+	</data>
+
+	<!-- 改名失敗ダイアログ -->
+	<data name="RenameErrorDialogTitle" xml:space="preserve">
+		<value>Can't rename the item</value>
+	</data>
+
+	<!-- 移動先が見つからないダイアログ -->
+	<data name="PathNotFoundDialogTitle" xml:space="preserve">
+		<value>Folder not found</value>
+	</data>
+	<data name="PathNotFoundDialogBody" xml:space="preserve">
+		<value>{0} can't be found. It may have been moved or deleted.</value>
+	</data>
+	<data name="PathNotFoundRemoveFavorite" xml:space="preserve">
+		<value>Remove it from Favorites?</value>
+	</data>
+	<data name="PathNotFoundRemoveHistory" xml:space="preserve">
+		<value>Remove it from History?</value>
+	</data>
 
 	<!-- Amend dialog -->
 	<data name="AmendDialog.Title" xml:space="preserve">
@@ -619,6 +671,18 @@
 	</data>
 	<data name="TagMessageBox.PlaceholderText" xml:space="preserve">
 		<value>Annotation (optional)</value>
+	</data>
+	<data name="BranchDialog.Title" xml:space="preserve">
+		<value>Create branch</value>
+	</data>
+	<data name="BranchDialog.PrimaryButtonText" xml:space="preserve">
+		<value>Create</value>
+	</data>
+	<data name="BranchDialog.CloseButtonText" xml:space="preserve">
+		<value>Cancel</value>
+	</data>
+	<data name="BranchNameBox.PlaceholderText" xml:space="preserve">
+		<value>Branch name (e.g. feature/new-ui)</value>
 	</data>
 
 	<!-- External app launch failures (built in code) -->

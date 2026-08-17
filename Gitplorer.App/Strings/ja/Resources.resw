@@ -63,6 +63,9 @@
 	<data name="SettingsTitle" xml:space="preserve">
 		<value>設定</value>
 	</data>
+	<data name="AppMenuExit.Text" xml:space="preserve">
+		<value>アプリを終了</value>
+	</data>
 
 	<!-- 設定ページ: 左の分類 -->
 	<data name="NavGeneral.Content" xml:space="preserve">
@@ -164,6 +167,9 @@
 	<data name="AddressBarCopyPathItem.Text" xml:space="preserve">
 		<value>パスをコピー</value>
 	</data>
+	<data name="AddressBarCopyNameItem.Text" xml:space="preserve">
+		<value>フォルダー名をコピー</value>
+	</data>
 	<data name="PasteAndGo" xml:space="preserve">
 		<value>貼り付けて移動</value>
 	</data>
@@ -216,6 +222,9 @@
 	</data>
 
 	<!-- ツリー・お気に入り・履歴・場所で共有する右クリックメニュー -->
+	<data name="MenuOpenInNewWindow.Text" xml:space="preserve">
+		<value>新しいウィンドウで開く</value>
+	</data>
 	<data name="MenuOpenInExplorer.Text" xml:space="preserve">
 		<value>エクスプローラーで開く</value>
 	</data>
@@ -227,6 +236,9 @@
 	</data>
 	<data name="MenuCopyPath.Text" xml:space="preserve">
 		<value>パスのコピー</value>
+	</data>
+	<data name="MenuCopyFolderName.Text" xml:space="preserve">
+		<value>フォルダー名のコピー</value>
 	</data>
 	<data name="MenuAddFavorite.Text" xml:space="preserve">
 		<value>お気に入りに追加</value>
@@ -360,6 +372,12 @@
 	<data name="DeleteTagDialogBody" xml:space="preserve">
 		<value>タグ {0} を削除しますか？</value>
 	</data>
+	<data name="MenuCreateBranch" xml:space="preserve">
+		<value>ここにブランチを作成...</value>
+	</data>
+	<data name="MenuSwitchBranchNamed" xml:space="preserve">
+		<value>{0} に切り替え</value>
+	</data>
 
 	<!-- ファイル一覧のツールバーと列見出し -->
 	<data name="NewFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
@@ -367,6 +385,9 @@
 	</data>
 	<data name="ShowHiddenButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
 		<value>隠しファイルを表示</value>
+	</data>
+	<data name="FoldersFirstButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+		<value>フォルダーを先頭に表示</value>
 	</data>
 	<data name="FileSearchBox.PlaceholderText" xml:space="preserve">
 		<value>ファイル名で絞り込み</value>
@@ -462,6 +483,9 @@
 	<data name="MenuCopyFolderPathBar.Label" xml:space="preserve">
 		<value>フォルダのパスをコピー</value>
 	</data>
+	<data name="MenuCopyFolderNameBar.Label" xml:space="preserve">
+		<value>フォルダー名をコピー</value>
+	</data>
 	<data name="MenuSortBar.Label" xml:space="preserve">
 		<value>並べ替え</value>
 	</data>
@@ -501,11 +525,17 @@
 	<data name="MenuOpenBar.Label" xml:space="preserve">
 		<value>開く</value>
 	</data>
+	<data name="MenuOpenInNewWindowBar.Label" xml:space="preserve">
+		<value>新しいウィンドウで開く</value>
+	</data>
 	<data name="MenuOpenInExplorerBar.Label" xml:space="preserve">
 		<value>エクスプローラーで開く</value>
 	</data>
 	<data name="MenuCopyPathBar.Label" xml:space="preserve">
 		<value>ファイルパスのコピー</value>
+	</data>
+	<data name="MenuCopyFileNameBar.Label" xml:space="preserve">
+		<value>ファイル名のコピー</value>
 	</data>
 	<data name="MenuAddFavoriteBar.Label" xml:space="preserve">
 		<value>お気に入りに追加</value>
@@ -583,6 +613,28 @@
 	<data name="DialogCancel" xml:space="preserve">
 		<value>キャンセル</value>
 	</data>
+	<data name="DialogOK" xml:space="preserve">
+		<value>OK</value>
+	</data>
+
+	<!-- 改名失敗ダイアログ -->
+	<data name="RenameErrorDialogTitle" xml:space="preserve">
+		<value>名前を変更できません</value>
+	</data>
+
+	<!-- 移動先が見つからないダイアログ -->
+	<data name="PathNotFoundDialogTitle" xml:space="preserve">
+		<value>フォルダーが見つかりません</value>
+	</data>
+	<data name="PathNotFoundDialogBody" xml:space="preserve">
+		<value>{0} が見つかりません。移動または削除された可能性があります。</value>
+	</data>
+	<data name="PathNotFoundRemoveFavorite" xml:space="preserve">
+		<value>お気に入りから削除しますか？</value>
+	</data>
+	<data name="PathNotFoundRemoveHistory" xml:space="preserve">
+		<value>履歴から削除しますか？</value>
+	</data>
 
 	<!-- コミット修正(amend)ダイアログ -->
 	<data name="AmendDialog.Title" xml:space="preserve">
@@ -619,6 +671,18 @@
 	</data>
 	<data name="TagMessageBox.PlaceholderText" xml:space="preserve">
 		<value>注釈 (省略可)</value>
+	</data>
+	<data name="BranchDialog.Title" xml:space="preserve">
+		<value>ブランチを作成</value>
+	</data>
+	<data name="BranchDialog.PrimaryButtonText" xml:space="preserve">
+		<value>作成</value>
+	</data>
+	<data name="BranchDialog.CloseButtonText" xml:space="preserve">
+		<value>キャンセル</value>
+	</data>
+	<data name="BranchNameBox.PlaceholderText" xml:space="preserve">
+		<value>ブランチ名 (例: feature/new-ui)</value>
 	</data>
 
 	<!-- 外部アプリの起動失敗(コードで組み立てる) -->

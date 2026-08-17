@@ -30,9 +30,9 @@ public sealed class FileIconCache
 	private readonly IFileIconProvider provider;
 
 	/// <summary>
-	/// 解決済みのアイコン。引けなかった項目は null を貯め、引き直しを繰り返さないようにする。
+	/// 解決済みのアイコン。引けた分だけを貯める。
 	/// </summary>
-	private readonly Dictionary<string, ImageSource?> icons = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, ImageSource> icons = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// 解決中のアイコン。同じ鍵の項目が続けて現れても、シェルへの問い合わせを重ねずに同じ解決を待たせる。
@@ -118,7 +118,7 @@ public sealed class FileIconCache
 	{
 		if (icons.TryGetValue(key, out var cached))
 		{
-			return Task.FromResult(cached);
+			return Task.FromResult<ImageSource?>(cached);
 		}
 
 		if (pending.TryGetValue(key, out var running))
@@ -153,7 +153,13 @@ public sealed class FileIconCache
 		}
 
 		var source = pixels is null ? null : IconBitmapFactory.Create(pixels);
-		icons[key] = source;
+
+		// 引けた分だけを貯める。シェルへの問い合わせは一過性の事情でも転びうるため、引けなかったことまで貯めると、その項目のアイコンがアプリを終えるまで欠けたままになる。引けなかった鍵は次にその項目が現れたときに引き直す。同時に求められた分は pending が束ねるため、引き直しが殺到することはない。
+		if (source is not null)
+		{
+			icons[key] = source;
+		}
+
 		pending.Remove(key);
 		return source;
 	}

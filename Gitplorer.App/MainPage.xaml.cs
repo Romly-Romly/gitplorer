@@ -29,7 +29,7 @@ namespace Gitplorer_App;
 public sealed partial class MainPage : Page
 {
 	/// <summary>
-	/// このページが束ねるルート ViewModel。DI コンテナから解決する。
+	/// このページが束ねるルート ViewModel。ウィンドウごとのサービススコープから解決するため、ウィンドウが違えば別の実体になる。
 	/// </summary>
 	public ShellViewModel ViewModel { get; }
 
@@ -57,6 +57,11 @@ public sealed partial class MainPage : Page
 	/// ファイル一覧の項目の右クリックメニューそのもの。メニューを開く直前に控え、自ら畳む必要のある操作の実行時に参照する。
 	/// </summary>
 	private CommandBarFlyout? fileMenuFlyout;
+
+	/// <summary>
+	/// ファイル一覧の空欄用の右クリックメニューそのもの。扱いは <see cref="fileMenuFlyout"/> と同じ。
+	/// </summary>
+	private CommandBarFlyout? filesEmptyMenuFlyout;
 
 	/// <summary>
 	/// ごみ箱の項目の右クリックメニューを開いた行の項目。扱いは <see cref="fileMenuEntry"/> と同じ。
@@ -104,6 +109,16 @@ public sealed partial class MainPage : Page
 	private readonly HashSet<string> existingTagNames = new(StringComparer.Ordinal);
 
 	/// <summary>
+	/// ブランチを作るダイアログが対象とするコミット。ダイアログを開く直前に控え、確定されたときに参照する。
+	/// </summary>
+	private CommitInfo? branchTarget;
+
+	/// <summary>
+	/// ブランチを作るダイアログを開いた時点で、リポジトリに既にあったローカルブランチ名。同名のブランチは作れないため、打ち込んでいる最中に重なりを判じて確定を止めるのに用いる。ブランチ名は大文字と小文字を区別するため、そのまま照合する。
+	/// </summary>
+	private readonly HashSet<string> existingBranchNames = new(StringComparer.Ordinal);
+
+	/// <summary>
 	/// ファイルを開く既定のアプリの解決と貯蔵を担う、アプリ全体で共有するキャッシュ。「開く」メニューに掲げるアイコンとアプリ名を引くために用いる。
 	/// </summary>
 	private readonly DefaultAppCache defaultApps;
@@ -112,6 +127,16 @@ public sealed partial class MainPage : Page
 	/// フォルダーを外部アプリで開く仕組み。「アプリで開く」に掲げる顔ぶれもここから引く。
 	/// </summary>
 	private readonly IExternalAppLauncher externalApps;
+
+	/// <summary>
+	/// このページを載せているウィンドウ。設定画面の開閉と、新しいウィンドウを開く操作をここへ委ねる。
+	/// </summary>
+	private readonly MainWindow owner;
+
+	/// <summary>
+	/// このウィンドウが最初に表示するフォルダーとビューの指示。ページが Visual Tree に載ってから、この指示に従って最初の移動を行う。
+	/// </summary>
+	private readonly StartupOptions startupOptions;
 
 	/// <summary>
 	/// コミットグラフの桁幅の共有値。リソースに置いた実体を取り出して保持し、ViewModel の最大レーン数の変化に合わせて更新する。各行・見出し・列見出しのグラフ桁はこの値へ束縛して幅を揃える。
@@ -343,11 +368,19 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private static Services.FileIconCache IconCache => App.Services.GetRequiredService<Services.FileIconCache>();
 
-	public MainPage()
+	/// <summary>
+	/// ページを組み立てる。ウィンドウごとに独立する ViewModel を束ねるため、解決の元になるサービスは載せる側のウィンドウから受け取る。
+	/// </summary>
+	/// <param name="services">このウィンドウのサービススコープ。ウィンドウごとの ViewModel はここから解決し、アプリ全体で共有するものもここを通して引く。</param>
+	/// <param name="owner">このページを載せるウィンドウ。</param>
+	/// <param name="options">このウィンドウが最初に表示するフォルダーとビューの指示。</param>
+	public MainPage(IServiceProvider services, MainWindow owner, StartupOptions options)
 	{
-		ViewModel = App.Services.GetRequiredService<ShellViewModel>();
-		defaultApps = App.Services.GetRequiredService<DefaultAppCache>();
-		externalApps = App.Services.GetRequiredService<IExternalAppLauncher>();
+		this.owner = owner;
+		startupOptions = options;
+		ViewModel = services.GetRequiredService<ShellViewModel>();
+		defaultApps = services.GetRequiredService<DefaultAppCache>();
+		externalApps = services.GetRequiredService<IExternalAppLauncher>();
 		InitializeComponent();
 
 		// 外部アプリのアイコンは実行ファイルから取り出すため、メニューを開いた瞬間には間に合わない。掲げる顔ぶれは起動時に定まっているため、ここで先に引いて貯めておき、メニューを開く時点では貯蔵からすぐに掲げられるようにする。
@@ -379,7 +412,7 @@ public sealed partial class MainPage : Page
 		fileSearchState.Query = ViewModel.FileSearchQuery;
 
 		// 一覧の列の表示・非表示の共有値もリソースから取り出し、保存済みの値で初期化する。以降は列見出しの右クリックメニューでの切り替えを書き込み、都度保存する。
-		columnStore = App.Services.GetRequiredService<ColumnVisibilityStore>();
+		columnStore = services.GetRequiredService<ColumnVisibilityStore>();
 		var columns = columnStore.Load();
 		filesModifiedColumn = (ColumnState)Resources["FilesModifiedColumn"];
 		filesCreatedColumn = (ColumnState)Resources["FilesCreatedColumn"];
@@ -479,12 +512,12 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// ページが Visual Tree に載ったとき、コマンドラインの起動指示に従って最初に表示するフォルダーとビューを整える。SelectedNodePath の反映によるツリーの展開・選択は実体化済みのツリーを要するため、この時点で初めて呼ぶ。起動時の一度きりでよいため、以降は購読を解く。
+	/// ページが Visual Tree に載ったとき、このウィンドウの起動指示に従って最初に表示するフォルダーとビューを整える。SelectedNodePath の反映によるツリーの展開・選択は実体化済みのツリーを要するため、この時点で初めて呼ぶ。ウィンドウを開くときの一度きりでよいため、以降は購読を解く。
 	/// </summary>
 	private void MainPage_Loaded(object sender, RoutedEventArgs e)
 	{
 		Loaded -= MainPage_Loaded;
-		_ = ViewModel.StartAsync(App.StartupOptions);
+		_ = ViewModel.StartAsync(startupOptions);
 	}
 
 
@@ -1340,7 +1373,7 @@ public sealed partial class MainPage : Page
 	{
 		if (entry.IsDirectory)
 		{
-			await ViewModel.NavigateToPathAsync(entry.FullPath);
+			await NavigateWithFeedbackAsync(entry.FullPath);
 		}
 		else
 		{
@@ -2040,6 +2073,28 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// ビジュアルツリーを親へ辿り、指定した型のデータコンテキストを持つ最初の要素のそれを返す。行のテンプレートに埋め込んだ小片から、それを載せている行の項目を引くために用いる。起点自身のデータコンテキストも対象に含む。見つからなければ null。
+	/// </summary>
+	/// <typeparam name="T">探すデータコンテキストの型。</typeparam>
+	/// <param name="start">探索の起点となる要素。</param>
+	/// <returns>最初に見つかったデータコンテキスト。存在しなければ null。</returns>
+	private static T? FindAncestorDataContext<T>(DependencyObject start) where T : class
+	{
+		for (var node = start; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+		{
+			if (node is FrameworkElement { DataContext: T context })
+			{
+				return context;
+			}
+		}
+
+		return null;
+	}
+
+
+
+
+	/// <summary>
 	/// 指定した要素の子孫から、指定した名前の要素を深さ優先で探す。コントロールのテンプレート内部の部品を名前で取り出すために用いる。
 	/// </summary>
 	/// <param name="root">探索の起点となる要素。</param>
@@ -2121,7 +2176,18 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private async void AddressBar_NavigationRequested(object sender, string path)
 	{
-		await ViewModel.NavigateToPathAsync(path);
+		await NavigateWithFeedbackAsync(path);
+	}
+
+
+
+
+	/// <summary>
+	/// アドレスバーから現在地を新しいウィンドウで開くことが要求されたとき、その要求を受けて新しいウィンドウを開く。
+	/// </summary>
+	private void AddressBar_NewWindowRequested(object sender, string path)
+	{
+		OpenInNewWindow(path);
 	}
 
 
@@ -2138,7 +2204,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private async void NavigateBack_Click(SplitButton sender, SplitButtonClickEventArgs args)
 	{
-		await ViewModel.GoBackAsync();
+		await GoBackWithFeedbackAsync();
 	}
 
 
@@ -2155,7 +2221,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private void BackHistoryFlyout_Opening(object sender, object e)
 	{
-		PopulateHistoryFlyout(BackHistoryFlyout, ViewModel.GetBackEntries(), steps => ViewModel.GoBackAsync(steps));
+		PopulateHistoryFlyout(BackHistoryFlyout, ViewModel.GetBackEntries(), steps => GoBackWithFeedbackAsync(steps));
 	}
 
 
@@ -2172,7 +2238,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private void ForwardHistoryFlyout_Opening(object sender, object e)
 	{
-		PopulateHistoryFlyout(ForwardHistoryFlyout, ViewModel.GetForwardEntries(), steps => ViewModel.GoForwardAsync(steps));
+		PopulateHistoryFlyout(ForwardHistoryFlyout, ViewModel.GetForwardEntries(), steps => GoForwardWithFeedbackAsync(steps));
 	}
 
 
@@ -2189,7 +2255,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private async void NavigateUp_Click(SplitButton sender, SplitButtonClickEventArgs args)
 	{
-		await ViewModel.GoUpAsync();
+		await GoUpWithFeedbackAsync();
 	}
 
 
@@ -2206,7 +2272,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private async void NavigateUpPlain_Click(object sender, RoutedEventArgs e)
 	{
-		await ViewModel.GoUpAsync();
+		await GoUpWithFeedbackAsync();
 	}
 
 
@@ -2223,7 +2289,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private void UpAncestorsFlyout_Opening(object sender, object e)
 	{
-		PopulateHistoryFlyout(UpAncestorsFlyout, ViewModel.GetAncestorEntries(), steps => ViewModel.GoUpAsync(steps));
+		PopulateHistoryFlyout(UpAncestorsFlyout, ViewModel.GetAncestorEntries(), steps => GoUpWithFeedbackAsync(steps));
 	}
 
 
@@ -2284,7 +2350,7 @@ public sealed partial class MainPage : Page
 	private async void NavigateBackAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
 		args.Handled = true;
-		await ViewModel.GoBackAsync();
+		await GoBackWithFeedbackAsync();
 	}
 
 
@@ -2302,7 +2368,7 @@ public sealed partial class MainPage : Page
 	private async void NavigateForwardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
 		args.Handled = true;
-		await ViewModel.GoForwardAsync();
+		await GoForwardWithFeedbackAsync();
 	}
 
 
@@ -2320,7 +2386,7 @@ public sealed partial class MainPage : Page
 	private async void NavigateUpAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
 		args.Handled = true;
-		await ViewModel.GoUpAsync();
+		await GoUpWithFeedbackAsync();
 	}
 
 
@@ -2346,12 +2412,12 @@ public sealed partial class MainPage : Page
 		if (properties.IsXButton1Pressed)
 		{
 			e.Handled = true;
-			await ViewModel.GoBackAsync();
+			await GoBackWithFeedbackAsync();
 		}
 		else if (properties.IsXButton2Pressed)
 		{
 			e.Handled = true;
-			await ViewModel.GoForwardAsync();
+			await GoForwardWithFeedbackAsync();
 		}
 	}
 
@@ -2369,7 +2435,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private async void NavigateForward_Click(SplitButton sender, SplitButtonClickEventArgs args)
 	{
-		await ViewModel.GoForwardAsync();
+		await GoForwardWithFeedbackAsync();
 	}
 
 
@@ -2380,7 +2446,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private async void NavigateForwardPlain_Click(object sender, RoutedEventArgs e)
 	{
-		await ViewModel.GoForwardAsync();
+		await GoForwardWithFeedbackAsync();
 	}
 
 
@@ -2446,7 +2512,7 @@ public sealed partial class MainPage : Page
 	/// </summary>
 	private void ToolBarSettings_Click(object sender, RoutedEventArgs e)
 	{
-		(App.Window as MainWindow)?.OpenSettings();
+		owner.OpenSettings();
 	}
 
 
@@ -2689,13 +2755,23 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// お気に入り一覧の項目がクリックされたとき、そのフォルダーへ移動する。コミットログの読み込みは ViewModel 側でバックグラウンドへ逃がされるため、ここでは待機するだけで UI スレッドを塞がない。
+	/// お気に入り一覧の項目がクリックされたとき、そのフォルダーへ移動する。移動先が見つからないときはその旨をダイアログで報せ、行き先を失ったお気に入りを取り除くかどうかを尋ねる。コミットログの読み込みは ViewModel 側でバックグラウンドへ逃がされるため、ここでは待機するだけで UI スレッドを塞がない。
 	/// </summary>
 	private async void FavoritesList_ItemClick(object sender, ItemClickEventArgs e)
 	{
-		if (e.ClickedItem is FavoriteItem favorite)
+		if (e.ClickedItem is not FavoriteItem favorite)
 		{
-			await ViewModel.NavigateToPathAsync(favorite.FullPath);
+			return;
+		}
+
+		if (await ViewModel.NavigateToPathAsync(favorite.FullPath))
+		{
+			return;
+		}
+
+		if (await ConfirmRemoveMissingPathAsync(favorite.FullPath, Loc.Get("PathNotFoundRemoveFavorite")))
+		{
+			ViewModel.RemoveFavorite(favorite);
 		}
 	}
 
@@ -2717,7 +2793,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// お気に入りツリーのノードがクリックされたとき、そのノードが指すフォルダーへ移動する。まとめノードも実在する共通の親フォルダーを指すため、同じく移動先として扱う。コミットログの読み込みは ViewModel 側でバックグラウンドへ逃がされるため、ここでは待機するだけで UI スレッドを塞がない。
+	/// お気に入りツリーのノードがクリックされたとき、そのノードが指すフォルダーへ移動する。まとめノードも実在する共通の親フォルダーを指すため、同じく移動先として扱う。移動先が見つからないときはその旨をダイアログで報せ、登録済みのお気に入りのノードでは行き先を失った登録を取り除くかどうかも尋ねる。コミットログの読み込みは ViewModel 側でバックグラウンドへ逃がされるため、ここでは待機するだけで UI スレッドを塞がない。
 	/// </summary>
 	private async void FavoritesTree_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
 	{
@@ -2726,7 +2802,22 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		await ViewModel.NavigateToPathAsync(node.FullPath);
+		if (await ViewModel.NavigateToPathAsync(node.FullPath))
+		{
+			return;
+		}
+
+		// まとめノードはお気に入りの登録そのものではないため、取り除く対象を持たず報せるだけにする。
+		if (node.Favorite is not FavoriteItem favorite)
+		{
+			await ShowPathNotFoundAsync(node.FullPath);
+			return;
+		}
+
+		if (await ConfirmRemoveMissingPathAsync(favorite.FullPath, Loc.Get("PathNotFoundRemoveFavorite")))
+		{
+			ViewModel.RemoveFavorite(favorite);
+		}
 	}
 
 
@@ -2881,13 +2972,23 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// 履歴一覧の項目がクリックされたとき、そのフォルダーへ移動する。コミットログの読み込みは ViewModel 側でバックグラウンドへ逃がされるため、ここでは待機するだけで UI スレッドを塞がない。
+	/// 履歴一覧の項目がクリックされたとき、そのフォルダーへ移動する。移動先が見つからないときはその旨をダイアログで報せ、行き先を失った履歴を取り除くかどうかを尋ねる。コミットログの読み込みは ViewModel 側でバックグラウンドへ逃がされるため、ここでは待機するだけで UI スレッドを塞がない。
 	/// </summary>
 	private async void HistoryList_ItemClick(object sender, ItemClickEventArgs e)
 	{
-		if (e.ClickedItem is HistoryItem history)
+		if (e.ClickedItem is not HistoryItem history)
 		{
-			await ViewModel.NavigateToPathAsync(history.FullPath);
+			return;
+		}
+
+		if (await ViewModel.NavigateToPathAsync(history.FullPath))
+		{
+			return;
+		}
+
+		if (await ConfirmRemoveMissingPathAsync(history.FullPath, Loc.Get("PathNotFoundRemoveHistory")))
+		{
+			ViewModel.RemoveHistory(history);
 		}
 	}
 
@@ -2901,7 +3002,7 @@ public sealed partial class MainPage : Page
 	{
 		if (e.ClickedItem is PlaceItem place)
 		{
-			await ViewModel.NavigateToPathAsync(place.FullPath);
+			await NavigateWithFeedbackAsync(place.FullPath);
 		}
 	}
 
@@ -2943,6 +3044,23 @@ public sealed partial class MainPage : Page
 		{
 			await ViewModel.SelectDirectoryAsync(node);
 		}
+	}
+
+
+
+
+	/// <summary>
+	/// 指定フォルダーを新しいウィンドウで開く。開き先として渡せないパス(実在しないフォルダーなど)のときは、行き先の定まらないウィンドウが増えるのを避けて何もしない。
+	/// </summary>
+	/// <param name="path">新しいウィンドウが表示するフォルダーのフルパス。</param>
+	private void OpenInNewWindow(string path)
+	{
+		if (string.IsNullOrEmpty(path) || !ViewModel.CanNavigateTo(path))
+		{
+			return;
+		}
+
+		owner.OpenNewWindow(path);
 	}
 
 
@@ -3221,6 +3339,26 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 指定パスの末尾のフォルダー名・ファイル名をクリップボードへコピーする。
+	/// </summary>
+	/// <param name="path">名前を取り出すフルパス。</param>
+	private static void CopyName(string path)
+	{
+		if (string.IsNullOrEmpty(path))
+		{
+			return;
+		}
+
+		// ルート(ドライブ)では末尾の区切り記号を落とすと "C:" が残り、GetFileName はそれに対して空を返すため、残った文字列自体を名前として扱う。
+		var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		var name = Path.GetFileName(trimmed);
+		CopyPath(name.Length > 0 ? name : trimmed.Length > 0 ? trimmed : path);
+	}
+
+
+
+
+	/// <summary>
 	/// コミット詳細の親コミットのリンクが押されたとき、その親をコミットログで選び直し、行が見えるところまでスクロールする。選択が変われば右のペインもその親の内容へ差し替わる。コミットログに読み込んでいない親のリンクは押せないため、ここへは来ない。
 	/// </summary>
 	private void ParentLink_Click(object sender, RoutedEventArgs e)
@@ -3334,6 +3472,41 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 参照ピッカーのブランチ行が右クリック(またはメニューキー・長押し)されたとき、そのブランチへの切り替えメニューを出す。切り替え先として認めるのはローカルブランチだけで、リモート追跡枝は切り替えると detached HEAD になってしまうため出さない。現在チェックアウト中のブランチにも、切り替える意味が無いため出さない。
+	/// </summary>
+	private void RefRow_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+	{
+		if (sender is not FrameworkElement element || element.DataContext is not RepoRefItem item || item.Kind != RepoRefKind.LocalBranch || item.IsHead)
+		{
+			return;
+		}
+
+		var flyout = new MenuFlyout();
+
+		var switchItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuSwitchBranchNamed"), item.Name), Icon = new FontIcon { Glyph = ((char)0xE8AB).ToString() } };
+		switchItem.Click += async (_, _) => await SwitchBranchAsync(item);
+		flyout.Items.Add(switchItem);
+
+		ShowContextMenu(flyout, element, args);
+	}
+
+
+
+
+	/// <summary>
+	/// 参照ピッカーを畳んでから、指定のブランチへ切り替える。切り替えの成否と退いた理由は状態文が示すため、ピッカーを開いたままにして待たせない。
+	/// </summary>
+	/// <param name="item">切り替え先のブランチの参照。</param>
+	private async Task SwitchBranchAsync(RepoRefItem item)
+	{
+		RefPickerFlyout.Hide();
+		await ViewModel.SwitchBranchAsync(item.Name);
+	}
+
+
+
+
+	/// <summary>
 	/// 関連リポジトリピッカーが開こうとするとき、現在地リポジトリのサブモジュールとリモートを読み直す。開くたびに最新の一覧から始める。
 	/// </summary>
 	private void RelatedPickerFlyout_Opening(object sender, object e)
@@ -3358,7 +3531,7 @@ public sealed partial class MainPage : Page
 
 		if (item.NavigateTarget is string folder)
 		{
-			await ViewModel.NavigateToPathAsync(folder);
+			await NavigateWithFeedbackAsync(folder);
 			return;
 		}
 
@@ -3414,11 +3587,11 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// コミット行が右クリック(またはメニューキー・長押し)されたとき、そのコミットへのタグ操作のメニューを出す。タグを付けられない行(スタッシュ等)では何も出さない。右クリックした行は選び直し、メニューが働きかける先と右のペインが示す詳細を揃える。既にタグが付いているコミットでは、削除の入口も併せて並べる。
+	/// コミット行が右クリック(またはメニューキー・長押し)されたとき、そのコミットへの参照操作(ブランチ・タグ)のメニューを出す。参照を付けられない行(スタッシュ等)では何も出さない。右クリックした行は選び直し、メニューが働きかける先と右のペインが示す詳細を揃える。既にタグが付いているコミットでは、削除の入口も併せて並べる。
 	/// </summary>
 	private void CommitRow_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
 	{
-		if (sender is not FrameworkElement element || element.DataContext is not CommitInfo commit || !ViewModel.CanTag(commit))
+		if (sender is not FrameworkElement element || element.DataContext is not CommitInfo commit || !ViewModel.CanAddRef(commit))
 		{
 			return;
 		}
@@ -3426,6 +3599,56 @@ public sealed partial class MainPage : Page
 		CommitsView.SelectedItem = commit;
 
 		var flyout = new MenuFlyout();
+		AddCommitRefMenuItems(flyout, commit);
+		ShowContextMenu(flyout, element, args);
+	}
+
+
+
+
+	/// <summary>
+	/// コミットログのブランチの札が右クリック(またはメニューキー・長押し)されたとき、その枝への切り替えを先頭に据えたメニューを出す。札は行の一部でもあるため、切り替えに続けて行と同じ項目も並べ、札を狙って押した人がコミットへの操作を取り逃がさないようにする。切り替え先として認めるのはローカルブランチだけで、リモート追跡枝は切り替えると detached HEAD になるため、今いる枝(HEAD)は切り替える先が無いため、いずれも何もせずに行のメニューへ委ねる。
+	/// </summary>
+	private void BranchPill_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+	{
+		if (sender is not FrameworkElement element || element.DataContext is not BranchRef branch || branch.IsRemote || branch.IsHead)
+		{
+			return;
+		}
+
+		// 札は枝の情報しか持たないため、載っているコミットは行から辿る。
+		if (FindAncestorDataContext<CommitInfo>(element) is not CommitInfo commit || !ViewModel.CanAddRef(commit))
+		{
+			return;
+		}
+
+		CommitsView.SelectedItem = commit;
+
+		var flyout = new MenuFlyout();
+
+		var switchItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuSwitchBranchNamed"), branch.Name), Icon = new FontIcon { Glyph = ((char)0xE8AB).ToString() } };
+		switchItem.Click += async (_, _) => await ViewModel.SwitchBranchAsync(branch.Name);
+		flyout.Items.Add(switchItem);
+		flyout.Items.Add(new MenuFlyoutSeparator());
+
+		AddCommitRefMenuItems(flyout, commit);
+		ShowContextMenu(flyout, element, args);
+	}
+
+
+
+
+	/// <summary>
+	/// コミットへの参照操作(ブランチを作る・タグを付ける・タグを消す)の項目を、渡したメニューへ並べる。コミット行と、その行に載るブランチの札の双方が同じ顔ぶれを出せるよう、組み立てを一箇所に集める。既にタグが付いているコミットでは、削除の入口も併せて並べる。
+	/// </summary>
+	/// <param name="flyout">項目を並べる先のメニュー。</param>
+	/// <param name="commit">操作の対象となるコミット。</param>
+	private void AddCommitRefMenuItems(MenuFlyout flyout, CommitInfo commit)
+	{
+		var createBranch = new MenuFlyoutItem { Text = Loc.Get("MenuCreateBranch"), Icon = (IconElement)((DataTemplate)Resources["MenuBranchIconTemplate"]).LoadContent() };
+		createBranch.Click += async (_, _) => await ShowBranchDialogAsync(commit);
+		flyout.Items.Add(createBranch);
+		flyout.Items.Add(new MenuFlyoutSeparator());
 
 		var create = new MenuFlyoutItem { Text = Loc.Get("MenuCreateTag"), Icon = new FontIcon { Glyph = ((char)0xE8EC).ToString() } };
 		create.Click += async (_, _) => await ShowTagDialogAsync(commit);
@@ -3452,8 +3675,21 @@ public sealed partial class MainPage : Page
 
 			flyout.Items.Add(remove);
 		}
+	}
 
+
+
+
+	/// <summary>
+	/// 組み立てた右クリックメニューを、押された位置に出す。位置を取れないとき(メニューキーによる呼び出し等)は要素そのものに合わせて出す。処理済みの印を付け、内側の要素で出したメニューが外側の要素のメニューに重ねて出されるのを防ぐ。
+	/// </summary>
+	/// <param name="flyout">出すメニュー。</param>
+	/// <param name="element">メニューを載せる要素。</param>
+	/// <param name="args">右クリックの通知。</param>
+	private static void ShowContextMenu(MenuFlyout flyout, FrameworkElement element, ContextRequestedEventArgs args)
+	{
 		args.Handled = true;
+
 		var options = new FlyoutShowOptions();
 		if (args.TryGetPosition(element, out var position))
 		{
@@ -3615,6 +3851,107 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// ブランチを作るダイアログを開く。入力欄は前回の内容を持ち越さないよう開くたびに初期化し、どのコミットを指すブランチなのかも併せて示す。既にあるローカルブランチ名を先に集めておき、打ち込んでいる最中に重なりを知らせられるようにする。ブランチを作る実行そのものは <see cref="BranchDialog_PrimaryButtonClick"/> が担い、失敗したときはダイアログを閉じずに理由を示す。
+	/// </summary>
+	/// <param name="commit">ブランチが指す対象のコミット。</param>
+	private async Task ShowBranchDialogAsync(CommitInfo commit)
+	{
+		branchTarget = commit;
+
+		existingBranchNames.Clear();
+		foreach (var name in await ViewModel.LoadBranchNamesAsync())
+		{
+			existingBranchNames.Add(name);
+		}
+
+		BranchTargetNotice.Text = $"{commit.ShortSha}  {commit.MessageShort}";
+		BranchNameBox.Text = string.Empty;
+		SyncBranchDialogState();
+
+		// ダイアログはページの外(ポップアップ)へ載るため、ページのテーマを引き継がない。明示的に合わせないと、アプリの見た目と異なるテーマで出る。
+		BranchDialog.XamlRoot = XamlRoot;
+		BranchDialog.RequestedTheme = ActualTheme;
+
+		await BranchDialog.ShowAsync();
+	}
+
+
+
+
+	/// <summary>
+	/// ブランチダイアログの「作成」が押されたとき、対象のコミットを指すブランチを作る。作ったブランチへの切り替えは行わない。失敗したらダイアログを閉じるのを取り消し、理由をその場に示して名前を直せるようにする。ダイアログが閉じてしまうと、失敗はステータスバーの一行だけになって見落とされるため、押した場所で知らせる。書き込みを待つ間ダイアログを閉じさせないよう、判断が済むまで確定を保留する。
+	/// </summary>
+	private async void BranchDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+	{
+		if (branchTarget is not CommitInfo commit)
+		{
+			return;
+		}
+
+		var deferral = args.GetDeferral();
+
+		var name = BranchNameBox.Text.Trim();
+
+		var result = await ViewModel.CreateBranchAsync(commit, name);
+		if (result != BranchResult.Success)
+		{
+			args.Cancel = true;
+
+			// 打ち込んだ時点では見えていなかった重なり(集めた後に他所で作られたブランチ等)も、以後は打ち込んだ端から弾けるようにする。
+			if (result == BranchResult.AlreadyExists)
+			{
+				existingBranchNames.Add(name);
+			}
+
+			BranchErrorNotice.Text = ShellViewModel.DescribeBranchCreationFailure(result, name);
+			BranchErrorNotice.Visibility = Visibility.Visible;
+		}
+
+		deferral.Complete();
+	}
+
+
+
+
+	/// <summary>
+	/// ブランチダイアログが開いたとき、ブランチ名の入力欄へ焦点を移す。開いてすぐ名前を打ち始められるようにする。
+	/// </summary>
+	private void BranchDialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+	{
+		BranchNameBox.Focus(FocusState.Programmatic);
+	}
+
+
+
+
+	/// <summary>
+	/// ブランチダイアログのブランチ名の入力が変わったとき、確定できる状態かどうかを判じ直す。
+	/// </summary>
+	private void BranchName_Changed(object sender, TextChangedEventArgs e)
+	{
+		SyncBranchDialogState();
+	}
+
+
+
+
+	/// <summary>
+	/// ブランチダイアログの見た目と確定の可否を、今の入力に合わせる。名前の無いブランチと、既にある名前のブランチは作れないため、そのどちらでもなくなるまで確定させない。重なりは打ち込んだ端から示し、押してから失敗に気づかせない。
+	/// </summary>
+	private void SyncBranchDialogState()
+	{
+		var name = BranchNameBox.Text.Trim();
+		bool duplicate = name.Length > 0 && existingBranchNames.Contains(name);
+
+		BranchErrorNotice.Text = duplicate ? ShellViewModel.DescribeBranchCreationFailure(BranchResult.AlreadyExists, name) : string.Empty;
+		BranchErrorNotice.Visibility = duplicate ? Visibility.Visible : Visibility.Collapsed;
+		BranchDialog.IsPrimaryButtonEnabled = name.Length > 0 && !duplicate;
+	}
+
+
+
+
+	/// <summary>
 	/// フォルダーツリーの右クリックメニューを開く直前に、「アプリで開く」の中身を対象フォルダー向けに組み立て、対象フォルダーが既にお気に入り登録済みなら「お気に入りに追加」項目を無効にする。「エクスプローラーで開く」「ターミナルで開く」には開き先アプリ自身のアイコンを掲げる。
 	/// </summary>
 	private void TreeItemMenu_Opening(object sender, object e)
@@ -3644,6 +3981,20 @@ public sealed partial class MainPage : Page
 					ApplyAppIcon(menuItem, terminalIconReference);
 					break;
 			}
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// フォルダーツリーの項目を、その右クリックメニューの「新しいウィンドウで開く」で新しいウィンドウに開く。
+	/// </summary>
+	private void TreeItem_OpenInNewWindow_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is DirectoryNodeViewModel node && !node.IsPlaceholder)
+		{
+			OpenInNewWindow(node.FullPath);
 		}
 	}
 
@@ -3686,6 +4037,20 @@ public sealed partial class MainPage : Page
 		if ((sender as FrameworkElement)?.DataContext is DirectoryNodeViewModel node && !node.IsPlaceholder)
 		{
 			CopyPath(node.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// フォルダーツリーの項目のフォルダー名を、その右クリックメニューの「フォルダー名のコピー」でクリップボードへコピーする。
+	/// </summary>
+	private void TreeItem_CopyName_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is DirectoryNodeViewModel node && !node.IsPlaceholder)
+		{
+			CopyName(node.FullPath);
 		}
 	}
 
@@ -3739,6 +4104,20 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// お気に入り項目を、その右クリックメニューの「新しいウィンドウで開く」で新しいウィンドウに開く。
+	/// </summary>
+	private void Favorite_OpenInNewWindow_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is FavoriteItem favorite)
+		{
+			OpenInNewWindow(favorite.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
 	/// お気に入り項目を、その右クリックメニューの「エクスプローラーで開く」で開く。
 	/// </summary>
 	private void Favorite_OpenInExplorer_Click(object sender, RoutedEventArgs e)
@@ -3774,6 +4153,20 @@ public sealed partial class MainPage : Page
 		if ((sender as FrameworkElement)?.DataContext is FavoriteItem favorite)
 		{
 			CopyPath(favorite.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// お気に入り項目のフォルダー名を、その右クリックメニューの「フォルダー名のコピー」でクリップボードへコピーする。
+	/// </summary>
+	private void Favorite_CopyName_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is FavoriteItem favorite)
+		{
+			CopyName(favorite.FullPath);
 		}
 	}
 
@@ -3835,6 +4228,20 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// お気に入りツリーのノードを、その右クリックメニューの「新しいウィンドウで開く」で新しいウィンドウに開く。
+	/// </summary>
+	private void FavoriteTree_OpenInNewWindow_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is TreeViewNode { Content: FavoriteNodeViewModel node })
+		{
+			OpenInNewWindow(node.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
 	/// お気に入りツリーのノードを、その右クリックメニューの「エクスプローラーで開く」で開く。
 	/// </summary>
 	private void FavoriteTree_OpenInExplorer_Click(object sender, RoutedEventArgs e)
@@ -3870,6 +4277,20 @@ public sealed partial class MainPage : Page
 		if ((sender as FrameworkElement)?.DataContext is TreeViewNode { Content: FavoriteNodeViewModel node })
 		{
 			CopyPath(node.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// お気に入りツリーのノードのフォルダー名を、その右クリックメニューの「フォルダー名のコピー」でクリップボードへコピーする。
+	/// </summary>
+	private void FavoriteTree_CopyName_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is TreeViewNode { Content: FavoriteNodeViewModel node })
+		{
+			CopyName(node.FullPath);
 		}
 	}
 
@@ -3923,6 +4344,20 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 履歴項目を、その右クリックメニューの「新しいウィンドウで開く」で新しいウィンドウに開く。
+	/// </summary>
+	private void History_OpenInNewWindow_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is HistoryItem history)
+		{
+			OpenInNewWindow(history.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
 	/// 履歴項目を、その右クリックメニューの「エクスプローラーで開く」で開く。
 	/// </summary>
 	private void History_OpenInExplorer_Click(object sender, RoutedEventArgs e)
@@ -3958,6 +4393,20 @@ public sealed partial class MainPage : Page
 		if ((sender as FrameworkElement)?.DataContext is HistoryItem history)
 		{
 			CopyPath(history.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 履歴項目のフォルダー名を、その右クリックメニューの「フォルダー名のコピー」でクリップボードへコピーする。
+	/// </summary>
+	private void History_CopyName_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is HistoryItem history)
+		{
+			CopyName(history.FullPath);
 		}
 	}
 
@@ -4002,7 +4451,7 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		// ごみ箱は実体のあるフォルダーを持たないため、作業ディレクトリとして辿る操作もパスを渡して開く操作も成り立たない。エクスプローラーだけはごみ箱そのものを開けるため残す。
+		// ごみ箱は実体のあるフォルダーを持たないため、作業ディレクトリとして辿る操作もパスを渡して開く操作も成り立たない。新しいウィンドウで開くこと自体はできるが、フォルダーを開く操作として揃えて畳む。エクスプローラーだけはごみ箱そのものを開けるため残す。
 		var isRecycleBin = ViewModel.IsRecycleBinPath(place.FullPath);
 
 		foreach (var item in flyout.Items)
@@ -4030,7 +4479,25 @@ public sealed partial class MainPage : Page
 				case MenuFlyoutItem menuItem when menuItem.Tag as string == "copyPath":
 					menuItem.Visibility = ToVisibility(!isRecycleBin);
 					break;
+
+				case MenuFlyoutItem menuItem when menuItem.Tag as string == "copyName":
+					menuItem.Visibility = ToVisibility(!isRecycleBin);
+					break;
 			}
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 場所の項目を、その右クリックメニューの「新しいウィンドウで開く」で新しいウィンドウに開く。
+	/// </summary>
+	private void Place_OpenInNewWindow_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is PlaceItem place)
+		{
+			OpenInNewWindow(place.FullPath);
 		}
 	}
 
@@ -4080,6 +4547,20 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 場所の項目のフォルダー名を、その右クリックメニューの「フォルダー名のコピー」でクリップボードへコピーする。
+	/// </summary>
+	private void Place_CopyName_Click(object sender, RoutedEventArgs e)
+	{
+		if ((sender as FrameworkElement)?.DataContext is PlaceItem place)
+		{
+			CopyName(place.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
 	/// 場所の項目を、その右クリックメニューの「お気に入りに追加」でお気に入りへ加える。
 	/// </summary>
 	private void Place_AddFavorite_Click(object sender, RoutedEventArgs e)
@@ -4094,7 +4575,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// ファイル一覧の空欄用の右クリックメニューを開く直前に、項目の選択を解除し、「アプリで開く」の中身を現在地向けに組み立て、現在地が実在フォルダーを指していないときは各項目を無効にする。このメニューは項目の上ではなく空欄の右クリックで開くため、選択があれば解除して、働きかける先が現在地のフォルダーであることと選択の見た目を揃える。「新規フォルダー」「ターミナルで開く」「アプリで開く」「フォルダのパスをコピー」「並べ替え」はいずれも現在地のフォルダーを対象とするため、同じ条件で有効・無効を切り替える。「ターミナルで開く」には開き先アプリ自身のアイコンを掲げる。
+	/// ファイル一覧の空欄用の右クリックメニューを開く直前に、メニュー自身を控え、項目の選択を解除し、「アプリで開く」の中身を現在地向けに組み立て、現在地が実在フォルダーを指していないときは各項目を無効にする。このメニューは項目の上ではなく空欄の右クリックで開くため、選択があれば解除して、働きかける先が現在地のフォルダーであることと選択の見た目を揃える。「新規フォルダー」「ターミナルで開く」「アプリで開く」「フォルダのパスをコピー」「並べ替え」はいずれも現在地のフォルダーを対象とするため、同じ条件で有効・無効を切り替える。「ターミナルで開く」には開き先アプリ自身のアイコンを掲げる。
 	/// </summary>
 	private void FilesMenu_Opening(object sender, object e)
 	{
@@ -4102,6 +4583,8 @@ public sealed partial class MainPage : Page
 		{
 			return;
 		}
+
+		filesEmptyMenuFlyout = flyout;
 
 		// このメニューは空欄の右クリックで開く。項目に働きかけるものではないため、選択があれば全て解除する。
 		ClearFileSelection();
@@ -4149,6 +4632,11 @@ public sealed partial class MainPage : Page
 						ApplyAppIcon(button, terminalIconReference);
 						break;
 
+					case "newWindow":
+						// ごみ箱も現在地として開けるため、ここは畳まずに残す。新しいウィンドウで開くのは読み取りだけの操作のため、フォルダーへ書き込めるかどうか(enabled)ではなく現在地が定まっているかで押せるかを判ずる。
+						button.IsEnabled = ViewModel.CurrentPath.Length > 0;
+						break;
+
 					case "openWith":
 						button.Visibility = ToVisibility(!recycleBin);
 						button.IsEnabled = enabled;
@@ -4160,6 +4648,11 @@ public sealed partial class MainPage : Page
 						break;
 
 					case "copyFolderPath":
+						button.Visibility = ToVisibility(!recycleBin);
+						button.IsEnabled = enabled;
+						break;
+
+					case "copyFolderName":
 						button.Visibility = ToVisibility(!recycleBin);
 						button.IsEnabled = enabled;
 						break;
@@ -4210,6 +4703,20 @@ public sealed partial class MainPage : Page
 		if (sender is ToggleButton toggle)
 		{
 			ViewModel.SetShowHiddenFiles(toggle.IsChecked == true);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル専用ツールバーの「フォルダーを先頭に表示」で、フォルダーをファイルより先頭にまとめる並びとフォルダーとファイルを混ぜる並びを切り替える。<see cref="ToggleButton"/> はクリックで先にチェック状態が反転するため、反転後の状態をそのまま設定として渡す。
+	/// </summary>
+	private void ToolbarFoldersFirst_Click(object sender, RoutedEventArgs e)
+	{
+		if (sender is ToggleButton toggle)
+		{
+			ViewModel.SetSortFoldersFirst(toggle.IsChecked == true);
 		}
 	}
 
@@ -4855,14 +5362,50 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// ファイル一覧の右クリックメニューの「新規フォルダー」で、現在地に新しいフォルダーを作成する。作成した項目は編集中の状態で一覧に加わるため、見える位置へスクロールする。フォーカスと全選択は編集欄の <see cref="RenameBox_Loaded"/> で行う。
+	/// ファイルツールバーの新規フォルダーボタンと、ファイル一覧の空欄の右クリックメニューの「新規フォルダー」で、現在地に新しいフォルダーを作成する。メニューが開いている間はフォーカスがメニュー側にあり、閉じる際に元の要素へ戻されて編集欄から奪われるため、メニューから呼ばれたときは畳み終えてから作成へ移る。ツールバーのボタンにはメニューが絡まないため、そのまま作成する。
 	/// </summary>
 	private void NewFolder_Click(object sender, RoutedEventArgs e)
 	{
+		// メニューの項目は AppBarButton、ツールバーのボタンは Button で、呼び元はこれで見分けられる。
+		if (sender is not AppBarButton || filesEmptyMenuFlyout is not CommandBarFlyout flyout)
+		{
+			CreateNewFolderAndRename();
+			return;
+		}
+
+		void OnClosed(object? closedSender, object args)
+		{
+			flyout.Closed -= OnClosed;
+			CreateNewFolderAndRename();
+		}
+
+		flyout.Closed += OnClosed;
+		flyout.Hide();
+	}
+
+
+
+
+	/// <summary>
+	/// 現在地に新しいフォルダーを作成し、その名前をインラインの編集モードにして編集欄へフォーカスを与える。
+	/// </summary>
+	private void CreateNewFolderAndRename()
+	{
 		if (ViewModel.CreateNewFolder() is FileSystemEntry entry)
 		{
-			FilesView.ScrollIntoView(entry);
+			BeginRename(entry);
 		}
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧の空欄用の右クリックメニューの「新しいウィンドウで開く」で、現在地フォルダーを新しいウィンドウに開く。
+	/// </summary>
+	private void NewWindowHere_Click(object sender, RoutedEventArgs e)
+	{
+		OpenInNewWindow(ViewModel.CurrentPath);
 	}
 
 
@@ -4885,6 +5428,17 @@ public sealed partial class MainPage : Page
 	private void CopyFolderPath_Click(object sender, RoutedEventArgs e)
 	{
 		CopyPath(ViewModel.CurrentPath);
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧の空欄用の右クリックメニューの「フォルダー名をコピー」で、現在地のフォルダー名をクリップボードへコピーする。
+	/// </summary>
+	private void CopyFolderName_Click(object sender, RoutedEventArgs e)
+	{
+		CopyName(ViewModel.CurrentPath);
 	}
 
 
@@ -4987,6 +5541,10 @@ public sealed partial class MainPage : Page
 						button.Visibility = isDirectory && !multiple ? Visibility.Visible : Visibility.Collapsed;
 						ApplyAppIcon(button, terminalIconReference);
 						break;
+
+					case "newWindow":
+						button.Visibility = isDirectory && !multiple ? Visibility.Visible : Visibility.Collapsed;
+						break;
 				}
 			}
 		}
@@ -5083,7 +5641,7 @@ public sealed partial class MainPage : Page
 	{
 		if (recycleBinMenuEntry is { OriginalLocation.Length: > 0 } entry)
 		{
-			await ViewModel.NavigateToPathAsync(entry.OriginalLocation);
+			await NavigateWithFeedbackAsync(entry.OriginalLocation);
 		}
 	}
 
@@ -5166,6 +5724,20 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// ファイル一覧のフォルダー項目を、その右クリックメニューの「新しいウィンドウで開く」で新しいウィンドウに開く。この項目はフォルダーのときだけ表示するため、対象がフォルダーでなければ何もしない。
+	/// </summary>
+	private void FileItem_OpenInNewWindow_Click(object sender, RoutedEventArgs e)
+	{
+		if (fileMenuEntry is not null && fileMenuEntry.IsDirectory)
+		{
+			OpenInNewWindow(fileMenuEntry.FullPath);
+		}
+	}
+
+
+
+
+	/// <summary>
 	/// ファイル一覧の項目を、その右クリックメニューの「エクスプローラーで開く」で開く。フォルダーはその中身を開き、ファイルはエクスプローラー上で選択状態にして所在を示す。
 	/// </summary>
 	private void FileItem_OpenInExplorer_Click(object sender, RoutedEventArgs e)
@@ -5210,6 +5782,20 @@ public sealed partial class MainPage : Page
 		if (fileMenuTargets.Count > 0)
 		{
 			CopyPath(string.Join(Environment.NewLine, fileMenuTargets.Select(entry => entry.FullPath)));
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧の選択中の項目の名前を、右クリックメニューの「ファイル名のコピー」でクリップボードへコピーする。複数選択では各名前を改行で区切り、一覧の表示順に並べてコピーする。
+	/// </summary>
+	private void FileItem_CopyName_Click(object sender, RoutedEventArgs e)
+	{
+		if (fileMenuTargets.Count > 0)
+		{
+			CopyPath(string.Join(Environment.NewLine, fileMenuTargets.Select(entry => entry.Name)));
 		}
 	}
 
@@ -5263,93 +5849,74 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// Ctrl+C で、ファイル一覧の選択中の全項目をクリップボードへコピーする。選択が無ければ何もしない。
+	/// ファイル一覧の全キーボードショートカットの共通入口。アクセラレータはサブツリー内のインライン名前編集欄(TextBox)より先にキーを捕まえるため、フォーカスがテキスト入力欄にある間はどのショートカットも発火させず、Handled にしないまま退いてキー本来のテキスト編集(切り取り・貼り付け・文字削除など)に委ねる。この抑止を一箇所で済ませるため、ファイル一覧へアクセラレータを追加するときは必ずこのハンドラを入口にすること。
+	/// Ctrl+C / Ctrl+X は選択中の全項目をクリップボードへコピー・切り取り、Ctrl+D は同じフォルダーの中へ複製する。いずれも選択が無ければ何もしない。
+	/// Ctrl+V はクリップボードのファイル・フォルダーを現在地へ貼り付ける。
+	/// Delete は選択中の全項目をごみ箱へ送る。取り返しの付かない結果を招きうるため、右クリックメニューの削除と同じく確認を挟む。ごみ箱を表示しているときは送り先がもう無いため、代わりに完全削除として扱い、可否の確認は OS に委ねる。選択が無ければ何もしない。
+	/// F2 は選択中の項目をインラインの名前編集に切り替える。名前を編集できる項目は一つだけのため、選択がちょうど一つのときだけ働き、名前を変えられないごみ箱の項目では何もしない。
 	/// </summary>
-	private void CopyAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+	private async void FilesViewAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
-		ViewModel.CopyEntriesToClipboard(GetSelectedFileEntries(), false);
-		args.Handled = true;
-	}
-
-
-
-
-	/// <summary>
-	/// Ctrl+X で、ファイル一覧の選択中の全項目をクリップボードへ切り取る。選択が無ければ何もしない。
-	/// </summary>
-	private void CutAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-	{
-		ViewModel.CopyEntriesToClipboard(GetSelectedFileEntries(), true);
-		args.Handled = true;
-	}
-
-
-
-
-	/// <summary>
-	/// Ctrl+V で、クリップボードのファイル・フォルダーを現在地へ貼り付ける。
-	/// </summary>
-	private async void PasteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-	{
-		args.Handled = true;
-		await ViewModel.PasteIntoCurrentFolderAsync();
-	}
-
-
-
-
-	/// <summary>
-	/// Ctrl+D で、ファイル一覧の選択中の全項目を同じフォルダーの中へ複製する。選択が無ければ何もしない。
-	/// </summary>
-	private async void DuplicateAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-	{
-		args.Handled = true;
-		await ViewModel.DuplicateEntriesAsync(GetSelectedFileEntries());
-	}
-
-
-
-
-	/// <summary>
-	/// Delete キーで、ファイル一覧の選択中の全項目をごみ箱へ送る。取り返しの付かない結果を招きうるため、右クリックメニューの削除と同じく確認を挟む。ごみ箱を表示しているときは送り先がもう無いため、代わりに完全削除として扱い、可否の確認は OS に委ねる。選択が無いとき、および名前編集中は何もせず、編集中の Delete は編集欄の文字削除に委ねる。
-	/// </summary>
-	private async void DeleteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-	{
-		var targets = GetSelectedEntries();
-		if (targets.Count == 0 || targets.Any(entry => entry.IsEditing))
+		if (FocusManager.GetFocusedElement(XamlRoot) is TextBox)
 		{
 			return;
 		}
 
-		args.Handled = true;
-
-		if (ViewModel.IsRecycleBin)
+		switch ((sender.Key, sender.Modifiers))
 		{
-			ViewModel.DeleteEntriesPermanently(GetSelectedRecycleBinEntries());
-			return;
+			case (Windows.System.VirtualKey.C, Windows.System.VirtualKeyModifiers.Control):
+				ViewModel.CopyEntriesToClipboard(GetSelectedFileEntries(), false);
+				args.Handled = true;
+				break;
+
+			case (Windows.System.VirtualKey.X, Windows.System.VirtualKeyModifiers.Control):
+				ViewModel.CopyEntriesToClipboard(GetSelectedFileEntries(), true);
+				args.Handled = true;
+				break;
+
+			case (Windows.System.VirtualKey.V, Windows.System.VirtualKeyModifiers.Control):
+				args.Handled = true;
+				await ViewModel.PasteIntoCurrentFolderAsync();
+				break;
+
+			case (Windows.System.VirtualKey.D, Windows.System.VirtualKeyModifiers.Control):
+				args.Handled = true;
+				await ViewModel.DuplicateEntriesAsync(GetSelectedFileEntries());
+				break;
+
+			case (Windows.System.VirtualKey.Delete, Windows.System.VirtualKeyModifiers.None):
+			{
+				var targets = GetSelectedEntries();
+				if (targets.Count == 0)
+				{
+					break;
+				}
+
+				args.Handled = true;
+
+				if (ViewModel.IsRecycleBin)
+				{
+					ViewModel.DeleteEntriesPermanently(GetSelectedRecycleBinEntries());
+					break;
+				}
+
+				if (await ConfirmDeleteEntriesAsync(targets))
+				{
+					ViewModel.DeleteEntries(targets);
+				}
+				break;
+			}
+
+			case (Windows.System.VirtualKey.F2, Windows.System.VirtualKeyModifiers.None):
+			{
+				if (GetSelectedEntries() is [FileSystemEntry entry])
+				{
+					args.Handled = true;
+					BeginRename(entry);
+				}
+				break;
+			}
 		}
-
-		if (await ConfirmDeleteEntriesAsync(targets))
-		{
-			ViewModel.DeleteEntries(targets);
-		}
-	}
-
-
-
-
-	/// <summary>
-	/// F2 キーで、ファイル一覧の選択中の項目をインラインの名前編集に切り替える。名前を編集できる項目は一つだけのため、選択がちょうど一つのときだけ働く。選択が無いときや複数選択のとき、既に編集中のとき、および名前を変えられないごみ箱の項目のときは何もしない。
-	/// </summary>
-	private void RenameAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-	{
-		if (GetSelectedEntries() is not [FileSystemEntry entry] || entry.IsEditing)
-		{
-			return;
-		}
-
-		args.Handled = true;
-		BeginRename(entry);
 	}
 
 
@@ -5644,7 +6211,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// 名前編集欄の入力内容で改名を確定する。既に編集が終わっている項目に対しては、確定の二重呼び出しを避けるため何もしない。
+	/// 名前編集欄の入力内容で改名を確定する。既に編集が終わっている項目に対しては、確定の二重呼び出しを避けるため何もしない。改名に失敗したときは、その理由をダイアログで報せる。
 	/// </summary>
 	/// <param name="entry">改名対象の項目。</param>
 	/// <param name="newName">編集欄に入力された名前。</param>
@@ -5655,6 +6222,146 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		ViewModel.RenameEntry(entry, newName);
+		if (ViewModel.RenameEntry(entry, newName) is string error)
+		{
+			_ = ShowRenameErrorAsync(error);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 改名に失敗した理由をダイアログで報せる。失敗はファイル一覧ビューの操作中に起きるが、そのときステータスバーは項目数の表示に使われているため、見落とされない置き場としてダイアログに出す。
+	/// </summary>
+	/// <param name="message">失敗の理由を示す文。</param>
+	private async Task ShowRenameErrorAsync(string message)
+	{
+		var dialog = new ContentDialog
+		{
+			XamlRoot = XamlRoot,
+
+			// ダイアログはページの外(ポップアップ)へ載るため、ページのテーマを引き継がない。明示的に合わせないと、アプリの見た目と異なるテーマで出る。
+			RequestedTheme = ActualTheme,
+			Title = Loc.Get("RenameErrorDialogTitle"),
+			Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+			CloseButtonText = Loc.Get("DialogOK"),
+			DefaultButton = ContentDialogButton.Close,
+		};
+
+		await dialog.ShowAsync();
+	}
+
+
+
+
+	/// <summary>
+	/// 移動先のフォルダーが見つからなかったことをダイアログで報せる。ステータスバーはファイル表示中は項目数の表示に使われているため、見落とされない置き場としてダイアログに出す。
+	/// </summary>
+	/// <param name="path">見つからなかったフォルダーのフルパス。</param>
+	private async Task ShowPathNotFoundAsync(string path)
+	{
+		var dialog = new ContentDialog
+		{
+			XamlRoot = XamlRoot,
+
+			// ダイアログはページの外(ポップアップ)へ載るため、ページのテーマを引き継がない。明示的に合わせないと、アプリの見た目と異なるテーマで出る。
+			RequestedTheme = ActualTheme,
+			Title = Loc.Get("PathNotFoundDialogTitle"),
+			Content = new TextBlock { Text = string.Format(Loc.Get("PathNotFoundDialogBody"), path), TextWrapping = TextWrapping.Wrap },
+			CloseButtonText = Loc.Get("DialogOK"),
+			DefaultButton = ContentDialogButton.Close,
+		};
+
+		await dialog.ShowAsync();
+	}
+
+
+
+
+	/// <summary>
+	/// 移動先のフォルダーが見つからなかったことをダイアログで報せたうえで、それを指す登録(お気に入り・履歴)を取り除くかどうかを尋ねる。
+	/// </summary>
+	/// <param name="path">見つからなかったフォルダーのフルパス。</param>
+	/// <param name="removePrompt">登録を取り除くかどうかを尋ねる文。</param>
+	/// <returns>取り除くと選ばれたら true。</returns>
+	private async Task<bool> ConfirmRemoveMissingPathAsync(string path, string removePrompt)
+	{
+		var dialog = new ContentDialog
+		{
+			XamlRoot = XamlRoot,
+
+			// ダイアログはページの外(ポップアップ)へ載るため、ページのテーマを引き継がない。明示的に合わせないと、アプリの見た目と異なるテーマで出る。
+			RequestedTheme = ActualTheme,
+			Title = Loc.Get("PathNotFoundDialogTitle"),
+			Content = new TextBlock { Text = string.Format(Loc.Get("PathNotFoundDialogBody"), path) + Environment.NewLine + removePrompt, TextWrapping = TextWrapping.Wrap },
+			PrimaryButtonText = Loc.Get("DialogDelete"),
+			CloseButtonText = Loc.Get("DialogCancel"),
+
+			// 誤って Enter で消してしまわないよう、既定のボタンはキャンセル側に置く。
+			DefaultButton = ContentDialogButton.Close,
+		};
+
+		return await dialog.ShowAsync() == ContentDialogResult.Primary;
+	}
+
+
+
+
+	/// <summary>
+	/// 指定フォルダーへの移動を試み、移動先が見つからなければダイアログで報せる。見つからなかった項目への働きかけ(お気に入りや履歴からの削除の提案)を持たない移動の入り口は、すべてこの入り口を通す。
+	/// </summary>
+	/// <param name="path">移動先のフォルダーのフルパス。</param>
+	private async Task NavigateWithFeedbackAsync(string path)
+	{
+		if (!await ViewModel.NavigateToPathAsync(path))
+		{
+			await ShowPathNotFoundAsync(path);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 「戻る」の移動を行い、戻る先がもう実在しなかったときはダイアログで報せる。
+	/// </summary>
+	/// <param name="steps">遡る段数。1 が直前にいたフォルダー。</param>
+	private async Task GoBackWithFeedbackAsync(int steps = 1)
+	{
+		if (await ViewModel.GoBackAsync(steps) is string missing)
+		{
+			await ShowPathNotFoundAsync(missing);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 「進む」の移動を行い、進む先がもう実在しなかったときはダイアログで報せる。
+	/// </summary>
+	/// <param name="steps">進む段数。1 が直近の進む先。</param>
+	private async Task GoForwardWithFeedbackAsync(int steps = 1)
+	{
+		if (await ViewModel.GoForwardAsync(steps) is string missing)
+		{
+			await ShowPathNotFoundAsync(missing);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 上位フォルダーへの移動を行い、その上位フォルダーがもう実在しなかったときはダイアログで報せる。
+	/// </summary>
+	/// <param name="levels">遡る段数。1 が親フォルダー。</param>
+	private async Task GoUpWithFeedbackAsync(int levels = 1)
+	{
+		if (await ViewModel.GoUpAsync(levels) is string missing)
+		{
+			await ShowPathNotFoundAsync(missing);
+		}
 	}
 }

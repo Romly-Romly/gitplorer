@@ -14,7 +14,7 @@ using Windows.System;
 namespace Gitplorer_App.Controls;
 
 /// <summary>
-/// エクスプローラー風のアドレスバー。現在地をパンくずで表示し、各片の右のシェブロンからその階層の子フォルダーを一覧して飛べる。空き領域のクリックや右クリックメニューの「編集」でパスの手入力欄へ切り替え、パンくず・子フォルダー選択・手入力の確定のいずれでも、移動先を <see cref="NavigationRequested"/> として通知する。
+/// エクスプローラー風のアドレスバー。現在地をパンくずで表示し、各片の右のシェブロンからその階層の子フォルダーを一覧して飛べる。空き領域のクリックや右クリックメニューの「編集」でパスの手入力欄へ切り替え、パンくず・子フォルダー選択・手入力の確定のいずれでも、移動先を <see cref="NavigationRequested"/> として通知する。右クリックメニューの「新しいウィンドウで開く」は <see cref="NewWindowRequested"/> として通知する。
 /// </summary>
 public sealed partial class AddressBar : UserControl
 {
@@ -62,6 +62,11 @@ public sealed partial class AddressBar : UserControl
 	/// パスへの移動が要求されたときに発火する。引数は移動先のフルパス。
 	/// </summary>
 	public event EventHandler<string>? NavigationRequested;
+
+	/// <summary>
+	/// 現在地を新しいウィンドウで開くことが要求されたときに発火する。引数は開き先のフルパス。ウィンドウを開く手立てはこの部品の外にあるため、要求だけを通知して実際の処理は外へ委ねる。
+	/// </summary>
+	public event EventHandler<string>? NewWindowRequested;
 
 	/// <summary>
 	/// 右クリックメニューの「貼り付けて移動」の移動先として控えているパス。メニューを開いた時点のクリップボードから引き当て、パスとして有効でないときは null。
@@ -283,11 +288,13 @@ public sealed partial class AddressBar : UserControl
 
 
 	/// <summary>
-	/// 右クリックメニューを開く直前に、各項目の可否とラベルを現在の状態へ整える。「パスをコピー」は現在地が定まっているときだけ押せる。「貼り付けて移動」はクリップボードの中身がパスとして有効なときだけ押せるようにし、その移動先をラベルに掲げる。クリップボードの読み取りは非同期のため、まず押せない状態で開き、読み取れた時点で整え直す。
+	/// 右クリックメニューを開く直前に、各項目の可否とラベルを現在の状態へ整える。「新しいウィンドウで開く」と「パスをコピー」は現在地が定まっているときだけ押せる。「貼り付けて移動」はクリップボードの中身がパスとして有効なときだけ押せるようにし、その移動先をラベルに掲げる。クリップボードの読み取りは非同期のため、まず押せない状態で開き、読み取れた時点で整え直す。
 	/// </summary>
 	private async void AddressBarMenu_Opening(object sender, object e)
 	{
+		OpenInNewWindowMenuItem.IsEnabled = !string.IsNullOrEmpty(CurrentPath);
 		CopyPathMenuItem.IsEnabled = !string.IsNullOrEmpty(CurrentPath);
+		CopyNameMenuItem.IsEnabled = !string.IsNullOrEmpty(CurrentPath);
 
 		pasteCandidatePath = null;
 		PasteAndGoMenuItem.Text = Loc.Get("PasteAndGo");
@@ -309,6 +316,20 @@ public sealed partial class AddressBar : UserControl
 
 
 
+
+
+
+
+	/// <summary>
+	/// 右クリックメニューの「新しいウィンドウで開く」が選ばれたとき、現在地を開き先として通知する。
+	/// </summary>
+	private void OpenInNewWindowMenuItem_Click(object sender, RoutedEventArgs e)
+	{
+		if (!string.IsNullOrEmpty(CurrentPath))
+		{
+			NewWindowRequested?.Invoke(this, CurrentPath);
+		}
+	}
 
 
 
@@ -337,6 +358,22 @@ public sealed partial class AddressBar : UserControl
 	{
 		var package = new DataPackage();
 		package.SetText(CurrentPath);
+		Clipboard.SetContent(package);
+	}
+
+
+
+
+	/// <summary>
+	/// 右クリックメニューの「フォルダー名をコピー」が選ばれたとき、現在地のフォルダー名をクリップボードへ写す。
+	/// </summary>
+	private void CopyNameMenuItem_Click(object sender, RoutedEventArgs e)
+	{
+		// ルート(ドライブ)では末尾の区切り記号を落とすと "C:" が残り、GetFileName はそれに対して空を返すため、残った文字列自体を名前として扱う。
+		var trimmed = CurrentPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		var name = Path.GetFileName(trimmed);
+		var package = new DataPackage();
+		package.SetText(name.Length > 0 ? name : trimmed.Length > 0 ? trimmed : CurrentPath);
 		Clipboard.SetContent(package);
 	}
 

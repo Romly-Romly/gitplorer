@@ -75,8 +75,15 @@
 	<data name="StatusCreateFolderFailed" xml:space="preserve">
 		<value>{0} に新しいフォルダーを作成できませんでした。</value>
 	</data>
-	<data name="StatusRenameFailed" xml:space="preserve">
+	<!-- ファイル一覧: 改名に失敗した理由(ダイアログに表示) -->
+	<data name="RenameFailed" xml:space="preserve">
 		<value>「{0}」への名前の変更に失敗しました。</value>
+	</data>
+	<data name="RenameInvalidName" xml:space="preserve">
+		<value>「{0}」には、名前に使えない文字が含まれています。</value>
+	</data>
+	<data name="RenameAlreadyExists" xml:space="preserve">
+		<value>「{0}」という名前の項目が、このフォルダーに既にあります。</value>
 	</data>
 	<data name="StatusDeleteCancelled" xml:space="preserve">
 		<value>「{0}」は削除されませんでした。</value>
@@ -89,9 +96,6 @@
 	</data>
 	<data name="StatusItemsCopied" xml:space="preserve">
 		<value>{0}個の項目をコピーしました。</value>
-	</data>
-	<data name="StatusPathNotFound" xml:space="preserve">
-		<value>{0} というパスは見つかりません。</value>
 	</data>
 	<data name="NewFolderName" xml:space="preserve">
 		<value>新しいフォルダー</value>
@@ -343,6 +347,30 @@
 	</data>
 	<data name="StatusTagDeleteFailed" xml:space="preserve">
 		<value>タグ {0} を削除できませんでした。</value>
+	</data>
+	<data name="BranchAlreadyExists" xml:space="preserve">
+		<value>ブランチ {0} は既にあります。</value>
+	</data>
+	<data name="BranchInvalidName" xml:space="preserve">
+		<value>{0} はブランチ名として使えません。</value>
+	</data>
+	<data name="BranchCreateFailed" xml:space="preserve">
+		<value>ブランチ {0} を作成できませんでした。</value>
+	</data>
+	<data name="StatusBranchCreated" xml:space="preserve">
+		<value>ブランチ {0} を作成しました。</value>
+	</data>
+	<data name="StatusBranchSwitched" xml:space="preserve">
+		<value>ブランチ {0} に切り替えました。</value>
+	</data>
+	<data name="StatusBranchSwitchBlocked" xml:space="preserve">
+		<value>未コミットの変更が上書きされてしまうため、ブランチ {0} に切り替えられません。</value>
+	</data>
+	<data name="StatusBranchSwitchNotFound" xml:space="preserve">
+		<value>ブランチ {0} が見つかりませんでした。</value>
+	</data>
+	<data name="StatusBranchSwitchFailed" xml:space="preserve">
+		<value>ブランチ {0} に切り替えられませんでした。</value>
 	</data>
 
 	<!-- 差分表示 -->

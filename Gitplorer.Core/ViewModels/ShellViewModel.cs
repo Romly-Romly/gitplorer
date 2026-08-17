@@ -13,7 +13,7 @@ namespace Gitplorer.Core.ViewModels;
 /// <summary>
 /// アプリケーションのルートとなる ViewModel。サイドバーのディレクトリツリーとクライアント領域のコミットログを束ねる。
 /// </summary>
-public partial class ShellViewModel : ObservableObject
+public partial class ShellViewModel : ObservableObject, IDisposable
 {
 	/// <summary>
 	/// コミットログを一度に読み込む件数。最初の読み込みも、末尾からの追加読み込みも、この件数を単位にする。
@@ -34,6 +34,7 @@ public partial class ShellViewModel : ObservableObject
 	private readonly GitService gitService;
 	private readonly IFavoritesStore favoritesStore;
 	private readonly ISessionStore sessionStore;
+	private readonly WindowSessionContext windowSession;
 	private readonly IHistoryStore historyStore;
 	private readonly ISortStore sortStore;
 	private readonly IFileViewStore fileViewStore;
@@ -345,7 +346,13 @@ public partial class ShellViewModel : ObservableObject
 	[NotifyPropertyChangedFor(nameof(FileStatusText))]
 	[NotifyPropertyChangedFor(nameof(IsCurrentPathFavorite))]
 	[NotifyPropertyChangedFor(nameof(CurrentFavorite))]
+	[NotifyPropertyChangedFor(nameof(CurrentFolderName))]
 	public partial string CurrentPath { get; set; } = string.Empty;
+
+	/// <summary>
+	/// 現在地フォルダーの表示名。複数のウィンドウをタスクバーや Alt+Tab の一覧で見分けられるよう、ウィンドウのタイトルに用いる。導出の規則は <see cref="GetFolderDisplayName"/> に依る。現在地が未設定なら空文字列。
+	/// </summary>
+	public string CurrentFolderName => GetFolderDisplayName(CurrentPath, recycleBinFolder);
 
 	/// <summary>
 	/// 現在地フォルダーがお気に入りに登録済みかどうか。アドレスバーの星ボタンの見た目と、押されたときに追加と削除のどちらを行うかの判断に用いる。現在地の移動と、お気に入りの増減の双方に追随して変化する。
@@ -492,6 +499,12 @@ public partial class ShellViewModel : ObservableObject
 	/// </summary>
 	[ObservableProperty]
 	public partial bool SortAscending { get; set; } = true;
+
+	/// <summary>
+	/// ファイル一覧でフォルダーをファイルより先頭にまとめて並べるかどうか。false のときはフォルダーとファイルを区別せず、並び基準の列の値だけで混ぜて並べる。切り替えは <see cref="SetSortFoldersFirst"/> を通じて行う。値の変更を永続化し、再起動をまたいで保つ。
+	/// </summary>
+	[ObservableProperty]
+	public partial bool SortFoldersFirst { get; set; } = true;
 
 	/// <summary>
 	/// ファイル一覧とディレクトリツリーに隠しファイル・隠しフォルダーを表示するかどうか。切り替えは <see cref="SetShowHiddenFiles"/> を通じて行い、変更を <see cref="fileSystem"/> へ伝えたうえで一覧とツリーを読み直す。値の変更を永続化し、再起動をまたいで保つ。
@@ -663,12 +676,13 @@ public partial class ShellViewModel : ObservableObject
 	/// <param name="recycleBinFolder">ごみ箱を現在地として開き、その中身を読み書きするのに用いるサービス。</param>
 	/// <param name="clipboard">ファイル一覧の項目のコピー・切り取り・貼り付けに用いるサービス。</param>
 	/// <param name="placesProvider">OS があらかじめ用意しているフォルダーの一覧を引くのに用いるサービス。</param>
-	public ShellViewModel(FileSystemService fileSystem, GitService gitService, IFavoritesStore favoritesStore, ISessionStore sessionStore, IHistoryStore historyStore, ISortStore sortStore, IFileViewStore fileViewStore, IClientViewStore viewStore, FolderWatcher folderWatcher, IUiDispatcher uiDispatcher, IRecycleBin recycleBin, IRecycleBinFolder recycleBinFolder, IClipboardService clipboard, IPlacesProvider placesProvider)
+	public ShellViewModel(FileSystemService fileSystem, GitService gitService, IFavoritesStore favoritesStore, ISessionStore sessionStore, WindowSessionContext windowSession, IHistoryStore historyStore, ISortStore sortStore, IFileViewStore fileViewStore, IClientViewStore viewStore, FolderWatcher folderWatcher, IUiDispatcher uiDispatcher, IRecycleBin recycleBin, IRecycleBinFolder recycleBinFolder, IClipboardService clipboard, IPlacesProvider placesProvider)
 	{
 		this.fileSystem = fileSystem;
 		this.gitService = gitService;
 		this.favoritesStore = favoritesStore;
 		this.sessionStore = sessionStore;
+		this.windowSession = windowSession;
 		this.historyStore = historyStore;
 		this.sortStore = sortStore;
 		this.fileViewStore = fileViewStore;
@@ -821,29 +835,35 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 保存済みのサイドバーの表示ペイン・表示状態とサイドバー・変更ファイル一覧ペインの幅をストアから読み込み、<see cref="ActiveSidebarPane"/>・<see cref="IsSidebarVisible"/>・<see cref="SidebarWidth"/>・<see cref="ChangesPanelWidth"/> に反映する。保存がまだ無ければ表示ペインは既定のフォルダーツリーのまま表示状態で開き、幅は null にしてビュー側の既定幅で開かせる。
+	/// このウィンドウが引き継いだセッション状態から、サイドバーの表示ペイン・表示状態とサイドバー・変更ファイル一覧ペインの幅を <see cref="ActiveSidebarPane"/>・<see cref="IsSidebarVisible"/>・<see cref="SidebarWidth"/>・<see cref="ChangesPanelWidth"/> に反映する。引き継ぐものが無ければ表示ペインは既定のフォルダーツリーのまま表示状態で開き、幅は null にしてビュー側の既定幅で開かせる。あわせて、ウィンドウに依らないアプリ全体の設定をストアから読み込む。
 	/// </summary>
 	private void LoadSessionPreferences()
 	{
-		if (sessionStore.LoadActivePane() is SidebarPane pane)
+		if (windowSession.InitialState?.ActivePane is SidebarPane pane)
 		{
 			ActiveSidebarPane = pane;
 		}
 
 		// サイドバーの表示・非表示を戻す。畳んだまま終了していたら、次の起動も畳んだ状態で開く。
-		if (sessionStore.LoadSidebarVisible() is bool sidebarVisible)
+		if (windowSession.InitialState?.SidebarVisible is bool sidebarVisible)
 		{
 			IsSidebarVisible = sidebarVisible;
 		}
 
-		SidebarWidth = sessionStore.LoadSidebarWidth();
-		ChangesPanelWidth = sessionStore.LoadChangesPanelWidth();
+		SidebarWidth = windowSession.InitialState?.SidebarWidth;
+		ChangesPanelWidth = windowSession.InitialState?.ChangesPanelWidth;
 
 		// 隠しファイルの表示設定は、最初のフォルダーを読み込むより前にフィルターへ反映しておく。以降の一覧・ツリーの列挙がこの設定に従う。ここでは列挙し直しは不要で、起動時のフォルダー復帰がこの設定で読み込む。
 		if (sessionStore.LoadShowHiddenFiles() is bool showHidden)
 		{
 			ShowHiddenFiles = showHidden;
 			fileSystem.IncludeHidden = showHidden;
+		}
+
+		// フォルダーを先頭にまとめるかどうかも、最初のフォルダーを読み込むより前に戻しておく。起動時のフォルダー復帰の整列がこの設定に従う。
+		if (sessionStore.LoadSortFoldersFirst() is bool foldersFirst)
+		{
+			SortFoldersFirst = foldersFirst;
 		}
 
 		// お気に入りペインの表示(ツリーか一覧か)を戻す。
@@ -1048,11 +1068,11 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 前回保存した現在地フォルダーへ復帰する。保存がまだ無い場合や、そのフォルダーが現在は実在しない場合は何もしない。ツリーの展開・選択まで含めて通常の移動と同じ経路で読み込むため、呼び出し側は購読の結線を済ませてから呼ぶ。
+	/// このウィンドウが引き継いだセッション状態の現在地フォルダーへ復帰する。引き継ぐものが無い場合や、そのフォルダーが現在は実在しない場合は何もしない。ツリーの展開・選択まで含めて通常の移動と同じ経路で読み込むため、呼び出し側は購読の結線を済ませてから呼ぶ。
 	/// </summary>
 	public async Task RestoreLastLocationAsync()
 	{
-		var path = sessionStore.LoadLastPath();
+		var path = windowSession.InitialState?.LastPath;
 		if (string.IsNullOrEmpty(path) || !CanNavigateTo(path))
 		{
 			return;
@@ -1290,33 +1310,163 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// ファイル一覧の項目を新しい名前へ改名する。名前が空、現在と同じ、または無効・衝突する場合はディスク上の改名を行わず、項目の名前は元のままにする。改名できたときは表示名とフルパスを更新し、並び順の中の正しい位置へ置き直す。いずれの場合も編集中の状態は解除する。
+	/// ファイル一覧の項目を新しい名前へ改名する。名前が空、または現在と同じ場合は改名を試みず、成功と同じく null を返す。改名できたときは表示名とフルパスを更新し、並び順の中の正しい位置へ置き直す。改名に失敗したときは、その理由を示す文を返して呼び出し側に利用者へ報せさせる。いずれの場合も編集中の状態は解除する。
 	/// </summary>
 	/// <param name="entry">改名対象の項目。</param>
 	/// <param name="newName">入力された新しい名前。</param>
-	public void RenameEntry(FileSystemEntry entry, string newName)
+	/// <returns>改名に失敗したときは、その理由を示す文。成功したとき、および改名を試みなかったときは null。</returns>
+	public string? RenameEntry(FileSystemEntry entry, string newName)
 	{
 		entry.IsEditing = false;
 
 		var trimmed = newName?.Trim() ?? string.Empty;
 		if (trimmed.Length == 0 || string.Equals(trimmed, entry.Name, StringComparison.Ordinal))
 		{
-			return;
+			return null;
 		}
 
-		var renamed = fileSystem.Rename(entry.FullPath, trimmed);
-		if (renamed is null)
+		var result = fileSystem.Rename(entry.FullPath, trimmed);
+		if (result.Entry is null)
 		{
-			StatusText = CoreLoc.Format("StatusRenameFailed", trimmed);
-			return;
+			return DescribeRenameFailure(result, trimmed);
 		}
 
-		entry.Name = renamed.Name;
-		entry.FullPath = renamed.FullPath;
+		var oldPath = entry.FullPath;
+		entry.Name = result.Entry.Name;
+		entry.FullPath = result.Entry.FullPath;
 
 		// 改名で名前が変わったため、並び順の中の位置も変わりうる。一旦外して正しい位置へ入れ直す。
 		Entries.Remove(entry);
 		Entries.Insert(SortedIndexOf(entry), entry);
+
+		// お気に入りや履歴などパスを覚えている場所が古いパスを指したままにならないよう、改名後のパスへ揃える。
+		HandlePathRenamed(oldPath, result.Entry.FullPath);
+		return null;
+	}
+
+
+
+
+	/// <summary>
+	/// 改名の失敗理由を利用者へ示す文へ変換する。ファイルシステム操作の失敗では、OS が報せた詳細メッセージがあればそれを続けて添える。
+	/// </summary>
+	/// <param name="result">改名の結果。成功の結果を渡してはならない。</param>
+	/// <param name="name">付けようとした名前。</param>
+	/// <returns>失敗の理由を示す文。</returns>
+	public static string DescribeRenameFailure(RenameResult result, string name)
+	{
+		return result.Failure switch
+		{
+			RenameFailure.InvalidName => CoreLoc.Format("RenameInvalidName", name),
+			RenameFailure.AlreadyExists => CoreLoc.Format("RenameAlreadyExists", name),
+			_ => result.Detail is string detail
+				? CoreLoc.Format("RenameFailed", name) + Environment.NewLine + detail
+				: CoreLoc.Format("RenameFailed", name),
+		};
+	}
+
+
+
+
+	/// <summary>
+	/// フォルダーの改名を、パスを覚えている各所へ行き渡らせる。お気に入りと履歴は、改名されたフォルダー自身とその配下を指す項目のパスを書き換えて保存し直し、戻る・進むの足取りも同様に書き換える。これらは改名を知らされない限り古いパスを指し続け、選んでも行き先が見つからなくなるため。他のウィンドウが在中で持つ一覧までは書き換えられないが、それはお気に入りの増減がウィンドウ間で同期しないことと同じ既存の性質として扱う。
+	/// </summary>
+	/// <param name="oldPath">改名前のフルパス。</param>
+	/// <param name="newPath">改名後のフルパス。</param>
+	private void HandlePathRenamed(string oldPath, string newPath)
+	{
+		var favoritesChanged = false;
+		for (int i = 0; i < Favorites.Count; i++)
+		{
+			if (TryReplacePathPrefix(Favorites[i].FullPath, oldPath, newPath) is string replaced)
+			{
+				// 表示名は登録時にパスの末端から導いたものなので、書き換え後のパスから導き直す。配下の項目では末端は変わらず、名前もそのまま保たれる。
+				Favorites[i] = new FavoriteItem(DisplayNameFor(replaced), replaced);
+				favoritesChanged = true;
+			}
+		}
+
+		if (favoritesChanged)
+		{
+			favoritesStore.Save(Favorites);
+		}
+
+		var historyChanged = false;
+		for (int i = 0; i < History.Count; i++)
+		{
+			if (TryReplacePathPrefix(History[i].FullPath, oldPath, newPath) is string replaced)
+			{
+				History[i] = new HistoryItem(DisplayNameFor(replaced), replaced);
+				historyChanged = true;
+			}
+		}
+
+		if (historyChanged)
+		{
+			// 書き換えの結果、同じ場所を指す項目が重複しうる(改名後と同じパスが、過去に消えたフォルダーの履歴として残っていた場合)。新しい順の並びを保ったまま、古い側の重複を取り除く。
+			for (int i = History.Count - 1; i >= 1; i--)
+			{
+				for (int j = 0; j < i; j++)
+				{
+					if (PathsEqual(History[i].FullPath, History[j].FullPath))
+					{
+						History.RemoveAt(i);
+						break;
+					}
+				}
+			}
+
+			historyStore.Save(History);
+		}
+
+		ReplaceTrailPaths(backStack, oldPath, newPath);
+		ReplaceTrailPaths(forwardStack, oldPath, newPath);
+	}
+
+
+
+
+	/// <summary>
+	/// パスが指定の旧パス自身またはその配下を指すとき、その部分を新パスへ差し替えたパスを返す。判定は大文字小文字と末尾の区切り記号の有無を無視する。
+	/// </summary>
+	/// <param name="path">書き換え対象のパス。</param>
+	/// <param name="oldPath">差し替え元のフルパス。</param>
+	/// <param name="newPath">差し替え先のフルパス。</param>
+	/// <returns>書き換えたパス。旧パスにもその配下にも当たらないときは null。</returns>
+	private static string? TryReplacePathPrefix(string path, string oldPath, string newPath)
+	{
+		if (PathsEqual(path, oldPath))
+		{
+			return newPath;
+		}
+
+		var oldPrefix = oldPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+		if (path.StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase))
+		{
+			return newPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar + path[oldPrefix.Length..];
+		}
+
+		return null;
+	}
+
+
+
+
+	/// <summary>
+	/// 足取りのスタックの各パスのうち、指定の旧パス自身またはその配下を指すものを新パスへ書き換える。
+	/// </summary>
+	/// <param name="trail">書き換える足取りのスタック。</param>
+	/// <param name="oldPath">差し替え元のフルパス。</param>
+	/// <param name="newPath">差し替え先のフルパス。</param>
+	private static void ReplaceTrailPaths(List<string> trail, string oldPath, string newPath)
+	{
+		for (int i = 0; i < trail.Count; i++)
+		{
+			if (TryReplacePathPrefix(trail[i], oldPath, newPath) is string replaced)
+			{
+				trail[i] = replaced;
+			}
+		}
 	}
 
 
@@ -1620,6 +1770,25 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
+	/// ファイル一覧でフォルダーをファイルより先頭にまとめて並べるかどうかを切り替える。設定を保存したうえで、表示中の一覧をその場で並べ替えて反映する。フォルダーごとの並び順とは独立したアプリ全体の設定のため、フォルダーごとの記憶には書き込まない。すでに同じ状態のときは何もしない。
+	/// </summary>
+	/// <param name="foldersFirst">フォルダーを先頭にまとめるなら true、フォルダーとファイルを混ぜて並べるなら false。</param>
+	public void SetSortFoldersFirst(bool foldersFirst)
+	{
+		if (SortFoldersFirst == foldersFirst)
+		{
+			return;
+		}
+
+		SortFoldersFirst = foldersFirst;
+		sessionStore.SaveSortFoldersFirst(foldersFirst);
+		ResortEntries();
+	}
+
+
+
+
+	/// <summary>
 	/// これから開くフォルダーに適用する並び順を定める。そのフォルダーの並びを保存済みならそれを、無ければ既定の並びを引き当てて並び基準へ反映する。フォルダーを読み込む前に呼び、以降の整列と列見出しの表示をこの並びに合わせる。引き当てた列が移動先に無いときは、どこにでもある名前順へ寄せる。
 	/// </summary>
 	/// <param name="path">これから開くフォルダーのフルパス。</param>
@@ -1814,7 +1983,7 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// <see cref="VisibleEntries"/> を、原本の <see cref="Entries"/> のうち検索語にヒットする項目だけで作り直す。原本の並び順をそのまま辿るため、絞り込んでも表示順はフォルダー優先・現在の並び基準を保つ。
+	/// <see cref="VisibleEntries"/> を、原本の <see cref="Entries"/> のうち検索語にヒットする項目だけで作り直す。原本の並び順をそのまま辿るため、絞り込んでも表示順は現在の並び基準を保つ。
 	/// </summary>
 	/// <param name="query">絞り込みに用いる検索語。空でないことを前提とする。</param>
 	private void RebuildVisibleEntries(string query)
@@ -1833,14 +2002,14 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 現在の並び基準で 2 項目の順序を比べる。フォルダーは常にファイルより前に置き、その中で並び基準の列の値を比べる。昇順・降順は列の比較にのみ効かせ、フォルダーを先に置く扱いは反転させない。値が等しいときは名前の昇順で安定させる。並び基準の列が項目の種類に備わらないときは、名前の比較へ落として順序を保つ。
+	/// 現在の並び基準で 2 項目の順序を比べる。<see cref="SortFoldersFirst"/> が有効ならフォルダーをファイルより前に置き、その中で並び基準の列の値を比べる。無効ならフォルダーとファイルを区別せず列の値だけで比べる。昇順・降順は列の比較にのみ効かせ、フォルダーを先に置く扱いは反転させない。値が等しいときは名前の昇順で安定させる。並び基準の列が項目の種類に備わらないときは、名前の比較へ落として順序を保つ。
 	/// </summary>
 	/// <param name="a">比べる項目。</param>
 	/// <param name="b">比べる項目。</param>
 	/// <returns>a が先なら負、b が先なら正、同順なら 0。</returns>
 	private int CompareEntries(FileSystemEntryBase a, FileSystemEntryBase b)
 	{
-		if (a.IsDirectory != b.IsDirectory)
+		if (SortFoldersFirst && a.IsDirectory != b.IsDirectory)
 		{
 			return a.IsDirectory ? -1 : 1;
 		}
@@ -1891,14 +2060,15 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// アドレスバーへ手入力されたパスへ移動する。実在するフォルダーであればそこを現在地として読み込む。ファイルが指定された場合はその親フォルダーへ移動する。いずれにも当てはまらなければ移動せず、状態文に見つからない旨を示す。
+	/// 指定されたパスへ移動する。実在するフォルダーであればそこを現在地として読み込む。ファイルが指定された場合はその親フォルダーへ移動する。いずれにも当てはまらなければ移動せず false を返し、見つからなかった旨の提示は呼び出し側に委ねる。
 	/// </summary>
 	/// <param name="path">移動先として入力されたパス。</param>
-	public async Task NavigateToPathAsync(string path)
+	/// <returns>移動できたら true。移動先が見つからなければ false。空のパスは移動先の指定そのものが無いため、報せる失敗ではないものとして true を返す。</returns>
+	public async Task<bool> NavigateToPathAsync(string path)
 	{
 		if (string.IsNullOrWhiteSpace(path))
 		{
-			return;
+			return true;
 		}
 
 		var trimmed = path.Trim();
@@ -1919,11 +2089,11 @@ public partial class ShellViewModel : ObservableObject
 		}
 		else
 		{
-			StatusText = CoreLoc.Format("StatusPathNotFound", trimmed);
-			return;
+			return false;
 		}
 
 		await SetCurrentPathAsync(target);
+		return true;
 	}
 
 
@@ -2047,14 +2217,15 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 「戻る」で辿れる足取りを指定した段数だけ遡ったフォルダーへ移る。飛び越した足取りと今の現在地は、そのまま「進む」で辿り直せるよう積み替える。戻る先がもう実在しない場合はそこへは移らず、その足取りだけを捨てて状態文に見つからない旨を示す。段数が辿れる範囲を超えていれば何もしない。
+	/// 「戻る」で辿れる足取りを指定した段数だけ遡ったフォルダーへ移る。飛び越した足取りと今の現在地は、そのまま「進む」で辿り直せるよう積み替える。戻る先がもう実在しない場合はそこへは移らず、その足取りだけを捨てて、見つからなかったパスを返して提示を呼び出し側に委ねる。段数が辿れる範囲を超えていれば何もしない。
 	/// </summary>
 	/// <param name="steps">遡る段数。1 が直前にいたフォルダー。</param>
-	public async Task GoBackAsync(int steps = 1)
+	/// <returns>戻る先がもう実在しなかったときはそのパス。移動できたとき、および何もしなかったときは null。</returns>
+	public async Task<string?> GoBackAsync(int steps = 1)
 	{
 		if (steps < 1 || steps > backStack.Count)
 		{
-			return;
+			return null;
 		}
 
 		int index = backStack.Count - steps;
@@ -2063,9 +2234,8 @@ public partial class ShellViewModel : ObservableObject
 		if (!Directory.Exists(target))
 		{
 			backStack.RemoveAt(index);
-			StatusText = CoreLoc.Format("StatusPathNotFound", target);
 			UpdateHistoryNavigation();
-			return;
+			return target;
 		}
 
 		// 進む側は末尾ほど現在地に近い。今の現在地が最も遠い進む先となり、飛び越した足取りを現在地から遠い順に積むことで、進むと来た道を逆に辿り直せる。
@@ -2077,6 +2247,7 @@ public partial class ShellViewModel : ObservableObject
 
 		backStack.RemoveRange(index, backStack.Count - index);
 		await NavigateThroughHistoryAsync(target);
+		return null;
 	}
 
 
@@ -2089,14 +2260,15 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 「進む」で辿れる足取りを指定した段数だけ進んだフォルダーへ移る。飛び越した足取りと今の現在地は、そのまま「戻る」で辿り直せるよう積み替える。進む先がもう実在しない場合はそこへは移らず、その足取りだけを捨てて状態文に見つからない旨を示す。段数が辿れる範囲を超えていれば何もしない。
+	/// 「進む」で辿れる足取りを指定した段数だけ進んだフォルダーへ移る。飛び越した足取りと今の現在地は、そのまま「戻る」で辿り直せるよう積み替える。進む先がもう実在しない場合はそこへは移らず、その足取りだけを捨てて、見つからなかったパスを返して提示を呼び出し側に委ねる。段数が辿れる範囲を超えていれば何もしない。
 	/// </summary>
 	/// <param name="steps">進む段数。1 が直近の進む先。</param>
-	public async Task GoForwardAsync(int steps = 1)
+	/// <returns>進む先がもう実在しなかったときはそのパス。移動できたとき、および何もしなかったときは null。</returns>
+	public async Task<string?> GoForwardAsync(int steps = 1)
 	{
 		if (steps < 1 || steps > forwardStack.Count)
 		{
-			return;
+			return null;
 		}
 
 		int index = forwardStack.Count - steps;
@@ -2105,9 +2277,8 @@ public partial class ShellViewModel : ObservableObject
 		if (!Directory.Exists(target))
 		{
 			forwardStack.RemoveAt(index);
-			StatusText = CoreLoc.Format("StatusPathNotFound", target);
 			UpdateHistoryNavigation();
-			return;
+			return target;
 		}
 
 		// 戻る側も末尾ほど現在地に近い。今の現在地が最も遠い戻り先となり、飛び越した足取りは現在地から遠い順に積む。
@@ -2119,6 +2290,7 @@ public partial class ShellViewModel : ObservableObject
 
 		forwardStack.RemoveRange(index, forwardStack.Count - index);
 		await NavigateThroughHistoryAsync(target);
+		return null;
 	}
 
 
@@ -2131,15 +2303,16 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 現在地から指定した段数だけ上位のフォルダーへ移る。履歴を辿る移動ではなく通常の移動として扱うため、移動前の現在地は「戻る」で辿り直せるよう積まれる。上位フォルダーがもう実在しない場合はそこへは移らず、状態文に見つからない旨を示す。段数が遡れる範囲を超えていれば何もしない。
+	/// 現在地から指定した段数だけ上位のフォルダーへ移る。履歴を辿る移動ではなく通常の移動として扱うため、移動前の現在地は「戻る」で辿り直せるよう積まれる。上位フォルダーがもう実在しない場合はそこへは移らず、見つからなかったパスを返して提示を呼び出し側に委ねる。段数が遡れる範囲を超えていれば何もしない。
 	/// </summary>
 	/// <param name="levels">遡る段数。1 が親フォルダー。</param>
-	public async Task GoUpAsync(int levels = 1)
+	/// <returns>上位フォルダーがもう実在しなかったときはそのパス。移動できたとき、および何もしなかったときは null。</returns>
+	public async Task<string?> GoUpAsync(int levels = 1)
 	{
 		// ごみ箱はフォルダーの階層に属さないため、遡る先を持たない。
 		if (levels < 1 || IsRecycleBin)
 		{
-			return;
+			return null;
 		}
 
 		var current = GetParentDirectory(CurrentPath);
@@ -2150,16 +2323,16 @@ public partial class ShellViewModel : ObservableObject
 
 		if (current is null)
 		{
-			return;
+			return null;
 		}
 
 		if (!Directory.Exists(current.FullName))
 		{
-			StatusText = CoreLoc.Format("StatusPathNotFound", current.FullName);
-			return;
+			return current.FullName;
 		}
 
 		await SetCurrentPathAsync(current.FullName);
+		return null;
 	}
 
 
@@ -2366,8 +2539,8 @@ public partial class ShellViewModel : ObservableObject
 
 		CurrentPath = path;
 
-		// 次回起動時にこのフォルダーへ復帰できるよう、移動のたびに現在地を保存する。これにより終了時に表示していたフォルダーが常に最新の状態で残る。
-		sessionStore.SaveLastPath(path);
+		// 次回起動時にこのフォルダーへ復帰できるよう、移動のたびに現在地を自分のスロットへ保存する。これにより終了時に表示していたフォルダーが常に最新の状態で残る。
+		sessionStore.SaveWindowLastPath(windowSession.WindowId, path);
 
 		// 移動のたびに訪問先を履歴の先頭へ積む。現在地の保存と同じ契機で行うため、履歴の先頭は常に現在地と一致する。
 		RecordHistory(path);
@@ -3884,11 +4057,11 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 渡したコミットへタグを付けられるかどうか。git 管理下のリポジトリを表示中で、かつ通常のコミットのときに true。スタッシュは実体こそコミットだが、退避した作業の一時的な置き場であり、名前を与えて残す対象ではないため除く。タグ操作のメニューの表示可否に用いる。
+	/// 渡したコミットへタグやブランチなどの参照を付けられるかどうか。git 管理下のリポジトリを表示中で、かつ通常のコミットのときに true。スタッシュは実体こそコミットだが、退避した作業の一時的な置き場であり、名前を与えて残す対象ではないため除く。参照操作のメニューの表示可否に用いる。
 	/// </summary>
 	/// <param name="commit">判定するコミット。</param>
-	/// <returns>タグを付けられるなら true。</returns>
-	public bool CanTag(CommitInfo commit)
+	/// <returns>参照を付けられるなら true。</returns>
+	public bool CanAddRef(CommitInfo commit)
 	{
 		return currentGitPath is not null && !commit.IsStash;
 	}
@@ -3958,7 +4131,7 @@ public partial class ShellViewModel : ObservableObject
 	/// <returns>タグ作成の結果の区分。</returns>
 	public async Task<TagResult> CreateTagAsync(CommitInfo commit, string name, string? message)
 	{
-		if (!CanTag(commit) || currentGitPath is null)
+		if (!CanAddRef(commit) || currentGitPath is null)
 		{
 			return TagResult.Failed;
 		}
@@ -4018,6 +4191,137 @@ public partial class ShellViewModel : ObservableObject
 
 			default:
 				StatusText = CoreLoc.Format("StatusTagDeleteFailed", name);
+				break;
+		}
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// 現在地リポジトリのローカルブランチ名をすべて読む。ブランチを作るダイアログで、既に使われている名前を打ち込ませないために用いる。git の読み取りはバックグラウンドスレッドで行い、UI を固めない。リポジトリ外では空。
+	/// </summary>
+	/// <returns>リポジトリにあるすべてのローカルブランチ名。リポジトリ外では空。</returns>
+	public async Task<IReadOnlyList<string>> LoadBranchNamesAsync()
+	{
+		if (currentGitPath is null)
+		{
+			return [];
+		}
+
+		var gitPath = currentGitPath;
+		return await Task.Run(() => gitService.GetLocalBranchNames(gitPath));
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// ブランチを作れなかった理由を、利用者へ示す文にする。状態文にも、ブランチを作る入口が失敗をその場で示すのにも、同じ文を使えるようにする。
+	/// </summary>
+	/// <param name="result">ブランチ作成の結果。<see cref="BranchResult.Success"/> を渡してはならない。</param>
+	/// <param name="name">作ろうとしたブランチ名。</param>
+	/// <returns>失敗の理由を示す文。</returns>
+	public static string DescribeBranchCreationFailure(BranchResult result, string name)
+	{
+		return result switch
+		{
+			BranchResult.AlreadyExists => CoreLoc.Format("BranchAlreadyExists", name),
+			BranchResult.InvalidName => CoreLoc.Format("BranchInvalidName", name),
+			_ => CoreLoc.Format("BranchCreateFailed", name),
+		};
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// 指定のコミットを指すブランチを作る。作ったブランチへの切り替え(チェックアウト)は行わない。git の書き込みはバックグラウンドスレッドで行い、UI を固めない。成功したら現在地を読み直してコミットログの札へ映す。結果は状態文へ示すとともに呼び出し元へも返し、ブランチを作る入口が失敗をその場で示せるようにする。
+	/// </summary>
+	/// <param name="commit">ブランチが指す対象のコミット。</param>
+	/// <param name="name">ブランチ名。</param>
+	/// <returns>ブランチ作成の結果の区分。</returns>
+	public async Task<BranchResult> CreateBranchAsync(CommitInfo commit, string name)
+	{
+		if (!CanAddRef(commit) || currentGitPath is null)
+		{
+			return BranchResult.Failed;
+		}
+
+		var gitPath = currentGitPath;
+		var sha = commit.Sha;
+		name = name.Trim();
+
+		var result = await Task.Run(() => gitService.CreateBranch(gitPath, sha, name));
+		if (result == BranchResult.Success)
+		{
+			// 作ったブランチを札として映すため、コミットログを読み直す。状態文は読み直しがリポジトリの状態文で上書きするため、完了の知らせはその後に載せる。
+			await RefreshAsync();
+			StatusText = CoreLoc.Format("StatusBranchCreated", name);
+		}
+		else
+		{
+			StatusText = DescribeBranchCreationFailure(result, name);
+		}
+
+		return result;
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// 名前を指定したローカルブランチへ切り替える(チェックアウトする)。未コミットの変更が切り替えで書き換わる位置にあるときは何も書き換えずに退き、その旨を状態文へ示す。git の書き込みはバックグラウンドスレッドで行い、UI を固めない。成功したら現在地を読み直して、HEAD の札や上流との進み遅れを切り替え後の姿へ合わせる。作業ツリーのファイルの変化は、現在地フォルダーの監視が拾って一覧へ映す。
+	/// </summary>
+	/// <param name="name">切り替え先のローカルブランチ名。</param>
+	public async Task SwitchBranchAsync(string name)
+	{
+		if (currentGitPath is null)
+		{
+			return;
+		}
+
+		var gitPath = currentGitPath;
+
+		var result = await Task.Run(() => gitService.CheckoutBranch(gitPath, name));
+		switch (result)
+		{
+			case CheckoutResult.Success:
+				// 切り替え後の HEAD を札へ映すため、コミットログを読み直す。状態文は読み直しがリポジトリの状態文で上書きするため、完了の知らせはその後に載せる。
+				await RefreshAsync();
+				StatusText = CoreLoc.Format("StatusBranchSwitched", name);
+				break;
+
+			case CheckoutResult.LocalChangesBlocked:
+				StatusText = CoreLoc.Format("StatusBranchSwitchBlocked", name);
+				break;
+
+			case CheckoutResult.NotFound:
+				StatusText = CoreLoc.Format("StatusBranchSwitchNotFound", name);
+				break;
+
+			default:
+				StatusText = CoreLoc.Format("StatusBranchSwitchFailed", name);
 				break;
 		}
 	}
@@ -4412,7 +4716,7 @@ public partial class ShellViewModel : ObservableObject
 		}
 
 		ActiveSidebarPane = pane;
-		sessionStore.SaveActivePane(pane);
+		sessionStore.SaveWindowActivePane(windowSession.WindowId, pane);
 		SetSidebarVisible(true);
 	}
 
@@ -4442,7 +4746,7 @@ public partial class ShellViewModel : ObservableObject
 		}
 
 		IsSidebarVisible = visible;
-		sessionStore.SaveSidebarVisible(visible);
+		sessionStore.SaveWindowSidebarVisible(windowSession.WindowId, visible);
 	}
 
 
@@ -4504,7 +4808,7 @@ public partial class ShellViewModel : ObservableObject
 	public void SaveSidebarWidth(double width)
 	{
 		SidebarWidth = width;
-		sessionStore.SaveSidebarWidth(width);
+		sessionStore.SaveWindowSidebarWidth(windowSession.WindowId, width);
 	}
 
 
@@ -4517,7 +4821,26 @@ public partial class ShellViewModel : ObservableObject
 	public void SaveChangesPanelWidth(double width)
 	{
 		ChangesPanelWidth = width;
-		sessionStore.SaveChangesPanelWidth(width);
+		sessionStore.SaveWindowChangesPanelWidth(windowSession.WindowId, width);
+	}
+
+
+
+
+	/// <summary>
+	/// このウィンドウの現在のセッション状態(現在地とサイドバーまわりの設え)を写しとして組み立てる。新しいウィンドウを開くとき、開き元の設えを引き継がせるために使う。写しは未採番のままで、開かれた側のウィンドウが記録へ加えるときに採番される。
+	/// </summary>
+	/// <returns>現在のセッション状態の写し。</returns>
+	public WindowSessionState CaptureWindowState()
+	{
+		return new WindowSessionState
+		{
+			LastPath = CurrentPath,
+			ActivePane = ActiveSidebarPane,
+			SidebarVisible = IsSidebarVisible,
+			SidebarWidth = SidebarWidth,
+			ChangesPanelWidth = ChangesPanelWidth,
+		};
 	}
 
 
@@ -4571,6 +4894,33 @@ public partial class ShellViewModel : ObservableObject
 
 
 
+
+
+
+
+	/// <summary>
+	/// 指定フォルダーの表示名を返す。複数のウィンドウをタスクバーや Alt+Tab の一覧で見分けられるよう、ウィンドウのタイトルに用いる。ごみ箱ではごみ箱の表示名を、ドライブのルートでは "C:" のように区切り記号を除いた名前を返す。ウィンドウ構築の時点では ViewModel がまだ現在地を持たないため、起動先のパスから直接引けるよう静的メソッドにしている。
+	/// </summary>
+	/// <param name="path">表示名を求めるフォルダーのフルパス。null または空を渡してもよい。</param>
+	/// <param name="recycleBinFolder">ごみ箱のパス判定と表示名の取得に用いるサービス。</param>
+	/// <returns>フォルダーの表示名。パスが未指定なら空文字列。</returns>
+	public static string GetFolderDisplayName(string? path, IRecycleBinFolder recycleBinFolder)
+	{
+		if (string.IsNullOrEmpty(path))
+		{
+			return string.Empty;
+		}
+
+		if (recycleBinFolder.IsRecycleBinPath(path))
+		{
+			return recycleBinFolder.DisplayName;
+		}
+
+		// ルート(ドライブ)では末尾の区切り記号を落とすと "C:" が残り、GetFileName はそれに対して空を返すため、残った文字列自体を表示名にする。
+		var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		var name = Path.GetFileName(trimmed);
+		return name.Length > 0 ? name : trimmed.Length > 0 ? trimmed : path;
+	}
 
 
 
@@ -4757,11 +5107,11 @@ public partial class ShellViewModel : ObservableObject
 
 
 	/// <summary>
-	/// 指定のパスを現在地として開けるかどうかを返す。実在するフォルダーのほか、ごみ箱を指すパスも開ける。
+	/// 指定のパスを現在地として開けるかどうかを返す。実在するフォルダーのほか、ごみ箱を指すパスも開ける。移動そのものだけでなく、そのパスを開き先として渡せるかどうかの判定にも用いる。
 	/// </summary>
 	/// <param name="path">判定するパス。</param>
 	/// <returns>開けるなら true。</returns>
-	private bool CanNavigateTo(string path)
+	public bool CanNavigateTo(string path)
 	{
 		return recycleBinFolder.IsRecycleBinPath(path) || Directory.Exists(path);
 	}
@@ -4793,5 +5143,17 @@ public partial class ShellViewModel : ObservableObject
 
 		var identity = gitService.GetCommitIdentity(location.GitPath);
 		return (probe, gitService.GetCommits(location.GitPath, commitLimit), entries, gitService.GetWorkingTreeStatus(location.GitPath), gitService.GetHeadName(location.GitPath), gitService.GetUpstreamStatus(location.GitPath), gitService.GetSubmoduleContext(location.WorkingDirectory), identity.Current, identity.HeadAuthor);
+	}
+
+
+
+
+	/// <summary>
+	/// 監視サービスの購読を解く。ごみ箱の監視はアプリ全体で 1 つを共有するため、解かずに捨てるとこの ViewModel が解放されないまま通知を受け続け、既に無い現在地を読み直しに行く。
+	/// </summary>
+	public void Dispose()
+	{
+		folderWatcher.Changed -= OnWatchedChanged;
+		recycleBinFolder.Changed -= OnWatchedChanged;
 	}
 }

@@ -171,7 +171,7 @@
 			Annotated="{StaticResource AnnotatedTagPillTemplate}"
 			Lightweight="{StaticResource LightweightTagPillTemplate}" />
 
-		<!-- HEAD 以外のブランチの札。指すコミットの節点と同じレーンの色で縁取り、内側を塗らない中空の札に git ブランチ形のアイコンを添える。色でグラフのレーンとひも付け、どの色の線がどのブランチかを辿れるようにする。リモート追跡枝は薄く描いてローカルと分ける。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。BranchRef 1 件を受け取る。 -->
+		<!-- HEAD 以外のブランチの札。指すコミットの節点と同じレーンの色で縁取り、内側を塗らない中空の札に git ブランチ形のアイコンを添える。色でグラフのレーンとひも付け、どの色の線がどのブランチかを辿れるようにする。リモート追跡枝は薄く描いてローカルと分ける。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。札の右クリックでその枝への切り替えを先頭に据えたメニューを出す。BranchRef 1 件を受け取る。 -->
 		<DataTemplate x:Key="BranchPillTemplate" x:DataType="models:BranchRef">
 			<Border
 				Margin="0,0,6,0"
@@ -180,6 +180,7 @@
 				Background="Transparent"
 				BorderBrush="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
 				BorderThickness="1"
+				ContextRequested="BranchPill_ContextRequested"
 				CornerRadius="3"
 				Opacity="{x:Bind IsRemote, Converter={StaticResource RemoteToOpacity}}">
 				<StackPanel Orientation="Horizontal" Spacing="4">
@@ -200,7 +201,7 @@
 			</Border>
 		</DataTemplate>
 
-		<!-- 現在の枝(HEAD)の札。今いる場所を示すものとして、レーンの色で塗りつぶした札にし、他の枝の中空の札から際立たせる。文字とアイコンは塗りの上で読めるよう白基調にする。BranchRef 1 件を受け取る。 -->
+		<!-- 現在の枝(HEAD)の札。今いる場所を示すものとして、レーンの色で塗りつぶした札にし、他の枝の中空の札から際立たせる。文字とアイコンは塗りの上で読めるよう白基調にする。中空の札と同じ右クリックの入口を持たせるが、今いる枝には切り替える先が無いため、入口の側が切り替えの項目を出さずに行のメニューへ委ねる。BranchRef 1 件を受け取る。 -->
 		<DataTemplate x:Key="HeadBranchPillTemplate" x:DataType="models:BranchRef">
 			<Border
 				Margin="0,0,6,0"
@@ -209,6 +210,7 @@
 				Background="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
 				BorderBrush="{x:Bind ColorIndex, Converter={StaticResource ColorIndexToBrush}}"
 				BorderThickness="1"
+				ContextRequested="BranchPill_ContextRequested"
 				CornerRadius="3">
 				<StackPanel Orientation="Horizontal" Spacing="4">
 					<Viewbox
@@ -240,6 +242,7 @@
 			<Grid
 				Padding="0,6"
 				ColumnSpacing="8"
+				ContextRequested="RefRow_ContextRequested"
 				Opacity="{x:Bind local:MainPage.RemoteRefOpacity(Kind)}"
 				ToolTipService.ToolTip="{x:Bind Tooltip}">
 				<Grid.ColumnDefinitions>
@@ -348,7 +351,7 @@
 			</Grid>
 		</DataTemplate>
 
-		<!-- コミット行のテンプレート。左のグラフ桁に続けてメッセージ・作者・日時・SHA の 4 列で 1 コミットを示す。SHA は参照用の情報のため右端へ置き、メッセージを先頭に出す。メッセージ列は、タグの札(あれば)に続けて表題を置き、本文があればその冒頭を淡色で添えて本文の有無と出だしを一覧のまま読めるようにする。表題と抜粋は 1 つの TextBlock 内の Run で並べ、幅に入りきらない分は表題側から順に省略記号で切れる。グラフ桁は行の縦余白ぶんを負のマージンで食い、行の全高を占めて上下の行と桁を合わせて連なる。行の右クリックでタグの付け外しのメニューを出す。列の間隔(12px)は各列の内容の左マージン(SHA 列は器の左 Padding)で確保し、列見出し側と一致させる。SHA 列は表示・非表示を切り替えられるため Auto 幅とし、固定幅の器を畳むと間隔ごと消える。 -->
+		<!-- コミット行のテンプレート。左のグラフ桁に続けてメッセージ・作者・日時・SHA の 4 列で 1 コミットを示す。SHA は参照用の情報のため右端へ置き、メッセージを先頭に出す。メッセージ列は、タグの札(あれば)に続けて表題を置き、本文があればその冒頭を淡色で添えて本文の有無と出だしを一覧のまま読めるようにする。表題と抜粋は 1 つの TextBlock 内の Run で並べ、幅に入りきらない分は表題側から順に省略記号で切れる。グラフ桁は行の縦余白ぶんを負のマージンで食い、行の全高を占めて上下の行と桁を合わせて連なる。行の右クリックで、ブランチを作る・タグを付け外しするメニューを出す。列の間隔(12px)は各列の内容の左マージン(SHA 列は器の左 Padding)で確保し、列見出し側と一致させる。SHA 列は表示・非表示を切り替えられるため Auto 幅とし、固定幅の器を畳むと間隔ごと消える。 -->
 		<DataTemplate x:Key="CommitRowTemplate" x:DataType="models:CommitInfo">
 			<Grid Padding="0,7" ContextRequested="CommitRow_ContextRequested">
 				<Grid.ColumnDefinitions>
@@ -623,10 +626,18 @@
 			</CommandBarFlyout.PrimaryCommands>
 			<CommandBarFlyout.SecondaryCommands>
 				<!-- 既定のアプリで開く。掲げるアイコンとアプリ名のツールチップは項目ごとに変わるため、メニューを開く際に与える。 -->
+				<!-- ダブルクリックと同じ既定の操作のため、メニューの慣習に従いラベルを太字で示す。項目のラベルは BodyTextBlockStyle を ThemeResource で引くため、このボタンの範囲だけ強調版へ差し替える。 -->
 				<AppBarButton
 					x:Uid="MenuOpenBar"
 					Click="FileItem_Open_Click"
-					Tag="open" />
+					Tag="open">
+					<AppBarButton.Resources>
+						<Style
+							x:Key="BodyTextBlockStyle"
+							BasedOn="{StaticResource BodyStrongTextBlockStyle}"
+							TargetType="TextBlock" />
+					</AppBarButton.Resources>
+				</AppBarButton>
 				<AppBarButton
 					x:Uid="MenuDuplicateBar"
 					Click="FileItem_Duplicate_Click"
@@ -637,6 +648,14 @@
 					</AppBarButton.Icon>
 				</AppBarButton>
 				<AppBarSeparator />
+				<AppBarButton
+					x:Uid="MenuOpenInNewWindowBar"
+					Click="FileItem_OpenInNewWindow_Click"
+					Tag="newWindow">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE8A7;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
 				<AppBarButton
 					x:Uid="MenuOpenInExplorerBar"
 					Click="FileItem_OpenInExplorer_Click"
@@ -663,6 +682,11 @@
 					</AppBarButton.Flyout>
 				</AppBarButton>
 				<AppBarButton x:Uid="MenuCopyPathBar" Click="FileItem_CopyPath_Click">
+					<AppBarButton.Icon>
+						<FontIcon Glyph="&#xE8C8;" />
+					</AppBarButton.Icon>
+				</AppBarButton>
+				<AppBarButton x:Uid="MenuCopyFileNameBar" Click="FileItem_CopyName_Click">
 					<AppBarButton.Icon>
 						<FontIcon Glyph="&#xE8C8;" />
 					</AppBarButton.Icon>
@@ -912,6 +936,11 @@
 				Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"
 				Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
 		</DataTemplate>
+
+		<!-- コミットの右クリックメニューの「ここにブランチを作成」に添える枝形のアイコン。ブランチ形は Segoe のアイコンフォントに無いため、札や参照ピッカーと同じ自前のパスで描く。前景は指定せず、メニュー項目の文字色に馴染ませる。項目はコードで組み立てるため、テンプレートとして持ち、必要な片だけ実体化する。 -->
+		<DataTemplate x:Key="MenuBranchIconTemplate">
+			<PathIcon Data="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z" />
+		</DataTemplate>
 	</Page.Resources>
 
 	<!-- ページ全体のキーボードショートカット。Ctrl+F でファイル名検索ボックスへフォーカスを移す。ファイル一覧を見ているときにだけ意味を持つため、実際に移すかはコード側でビューの状態を見て判じる。Ctrl+B でサイドバーの表示・非表示を切り替える。Alt+← / Alt+→ / Alt+↑ はブラウザーやエクスプローラーと同じく戻る・進む・上へに割り当てる。 -->
@@ -1144,6 +1173,7 @@
 				Margin="4,8,4,4"
 				CurrentPath="{x:Bind ViewModel.CurrentPath, Mode=OneWay}"
 				NavigationRequested="AddressBar_NavigationRequested"
+				NewWindowRequested="AddressBar_NewWindowRequested"
 				Segments="{x:Bind ViewModel.PathSegments}" />
 
 			<!-- 現在地のお気に入り登録を切り替える。未登録なら白星で追加、登録済みなら黒星で削除を表す。 -->
@@ -1207,6 +1237,13 @@
 										<StackPanel.ContextFlyout>
 											<MenuFlyout Opening="TreeItemMenu_Opening">
 												<MenuFlyoutItem
+													x:Uid="MenuOpenInNewWindow"
+													Click="TreeItem_OpenInNewWindow_Click">
+													<MenuFlyoutItem.Icon>
+														<FontIcon Glyph="&#xE8A7;" />
+													</MenuFlyoutItem.Icon>
+												</MenuFlyoutItem>
+												<MenuFlyoutItem
 														x:Uid="MenuOpenInExplorer"
 														Click="TreeItem_OpenInExplorer_Click"
 														Tag="explorer">
@@ -1229,6 +1266,11 @@
 													</MenuFlyoutSubItem.Icon>
 												</MenuFlyoutSubItem>
 												<MenuFlyoutItem x:Uid="MenuCopyPath" Click="TreeItem_CopyPath_Click">
+													<MenuFlyoutItem.Icon>
+														<FontIcon Glyph="&#xE8C8;" />
+													</MenuFlyoutItem.Icon>
+												</MenuFlyoutItem>
+												<MenuFlyoutItem x:Uid="MenuCopyFolderName" Click="TreeItem_CopyName_Click">
 													<MenuFlyoutItem.Icon>
 														<FontIcon Glyph="&#xE8C8;" />
 													</MenuFlyoutItem.Icon>
@@ -1301,6 +1343,13 @@
 									<StackPanel.ContextFlyout>
 										<MenuFlyout Opening="FavoriteMenu_Opening">
 											<MenuFlyoutItem
+												x:Uid="MenuOpenInNewWindow"
+												Click="Favorite_OpenInNewWindow_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8A7;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
 													x:Uid="MenuOpenInExplorer"
 													Click="Favorite_OpenInExplorer_Click"
 													Tag="explorer">
@@ -1323,6 +1372,11 @@
 												</MenuFlyoutSubItem.Icon>
 											</MenuFlyoutSubItem>
 											<MenuFlyoutItem x:Uid="MenuCopyPath" Click="Favorite_CopyPath_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem x:Uid="MenuCopyFolderName" Click="Favorite_CopyName_Click">
 												<MenuFlyoutItem.Icon>
 													<FontIcon Glyph="&#xE8C8;" />
 												</MenuFlyoutItem.Icon>
@@ -1364,6 +1418,13 @@
 									<StackPanel.ContextFlyout>
 										<MenuFlyout Opening="FavoriteTreeMenu_Opening">
 											<MenuFlyoutItem
+												x:Uid="MenuOpenInNewWindow"
+												Click="FavoriteTree_OpenInNewWindow_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8A7;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
 													x:Uid="MenuOpenInExplorer"
 													Click="FavoriteTree_OpenInExplorer_Click"
 													Tag="explorer">
@@ -1386,6 +1447,11 @@
 												</MenuFlyoutSubItem.Icon>
 											</MenuFlyoutSubItem>
 											<MenuFlyoutItem x:Uid="MenuCopyPath" Click="FavoriteTree_CopyPath_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem x:Uid="MenuCopyFolderName" Click="FavoriteTree_CopyName_Click">
 												<MenuFlyoutItem.Icon>
 													<FontIcon Glyph="&#xE8C8;" />
 												</MenuFlyoutItem.Icon>
@@ -1441,6 +1507,13 @@
 									<StackPanel.ContextFlyout>
 										<MenuFlyout Opening="HistoryMenu_Opening">
 											<MenuFlyoutItem
+												x:Uid="MenuOpenInNewWindow"
+												Click="History_OpenInNewWindow_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8A7;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
 													x:Uid="MenuOpenInExplorer"
 													Click="History_OpenInExplorer_Click"
 													Tag="explorer">
@@ -1463,6 +1536,11 @@
 												</MenuFlyoutSubItem.Icon>
 											</MenuFlyoutSubItem>
 											<MenuFlyoutItem x:Uid="MenuCopyPath" Click="History_CopyPath_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem x:Uid="MenuCopyFolderName" Click="History_CopyName_Click">
 												<MenuFlyoutItem.Icon>
 													<FontIcon Glyph="&#xE8C8;" />
 												</MenuFlyoutItem.Icon>
@@ -1518,6 +1596,14 @@
 									ToolTipService.ToolTip="{x:Bind FullPath}">
 									<StackPanel.ContextFlyout>
 										<MenuFlyout Opening="PlaceMenu_Opening">
+											<!-- ごみ箱も現在地として開けるため、この項目はごみ箱の行でも畳まない。 -->
+											<MenuFlyoutItem
+												x:Uid="MenuOpenInNewWindow"
+												Click="Place_OpenInNewWindow_Click">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8A7;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
 											<MenuFlyoutItem
 													x:Uid="MenuOpenInExplorer"
 													Click="Place_OpenInExplorer_Click"
@@ -1544,6 +1630,14 @@
 											x:Uid="MenuCopyPath"
 											Click="Place_CopyPath_Click"
 											Tag="copyPath">
+												<MenuFlyoutItem.Icon>
+													<FontIcon Glyph="&#xE8C8;" />
+												</MenuFlyoutItem.Icon>
+											</MenuFlyoutItem>
+											<MenuFlyoutItem
+												x:Uid="MenuCopyFolderName"
+												Click="Place_CopyName_Click"
+												Tag="copyName">
 												<MenuFlyoutItem.Icon>
 													<FontIcon Glyph="&#xE8C8;" />
 												</MenuFlyoutItem.Icon>
@@ -2401,6 +2495,15 @@
 								Style="{StaticResource CommandBarToggleButtonStyle}">
 								<FontIcon FontSize="16" Glyph="{x:Bind local:MainPage.HiddenFilesGlyph(ViewModel.ShowHiddenFiles), Mode=OneWay}" />
 							</ToggleButton>
+							<!-- フォルダーを先頭にまとめる並びの切り替え。アイコンだけで示し、名称はツールチップで補う。押し込まれているときはフォルダーをファイルより先頭にまとめ、離すとフォルダーとファイルを混ぜて並べる。 -->
+							<ToggleButton
+								x:Uid="FoldersFirstButton"
+								x:Name="FoldersFirstButton"
+								Click="ToolbarFoldersFirst_Click"
+								IsChecked="{x:Bind ViewModel.SortFoldersFirst, Mode=OneWay}"
+								Style="{StaticResource CommandBarToggleButtonStyle}">
+								<FontIcon FontSize="16" Glyph="&#xE8B7;" />
+							</ToggleButton>
 							<!-- 表示モードの切り替え。詳細表示・サムネイル表示をワンクリックで選ぶセグメントボタン。各セグメントはアイコンだけで示し、名称はツールチップで補う。選択はコード側が現在のモードに合わせて書き込み、利用者の操作は SelectionChanged が ViewModel へ伝える。 -->
 							<tkcontrols:Segmented
 								x:Name="FilesViewSegmented"
@@ -2763,13 +2866,14 @@
 						PointerReleased="FilesView_PointerReleased"
 						SelectionChanged="FilesView_SelectionChanged"
 						SelectionMode="Extended">
+						<!-- ファイル一覧のキーボードショートカット。アクセラレータはこのサブツリー内のインライン名前編集欄(TextBox)より先にキーを捕まえるため、Invoked は必ず共通入口の FilesViewAccelerator_Invoked にし、そこで名前編集中の抑止を一元的に判じる。個別のハンドラを直接結線してはならない。 -->
 						<ListView.KeyboardAccelerators>
-							<KeyboardAccelerator Key="C" Modifiers="Control" Invoked="CopyAccelerator_Invoked" />
-							<KeyboardAccelerator Key="X" Modifiers="Control" Invoked="CutAccelerator_Invoked" />
-							<KeyboardAccelerator Key="V" Modifiers="Control" Invoked="PasteAccelerator_Invoked" />
-							<KeyboardAccelerator Key="D" Modifiers="Control" Invoked="DuplicateAccelerator_Invoked" />
-							<KeyboardAccelerator Key="Delete" Invoked="DeleteAccelerator_Invoked" />
-							<KeyboardAccelerator Key="F2" Invoked="RenameAccelerator_Invoked" />
+							<KeyboardAccelerator Key="C" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
+							<KeyboardAccelerator Key="X" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
+							<KeyboardAccelerator Key="V" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
+							<KeyboardAccelerator Key="D" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
+							<KeyboardAccelerator Key="Delete" Invoked="FilesViewAccelerator_Invoked" />
+							<KeyboardAccelerator Key="F2" Invoked="FilesViewAccelerator_Invoked" />
 						</ListView.KeyboardAccelerators>
 						<ListView.ItemContainerStyle>
 							<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
@@ -2810,6 +2914,14 @@
 									</AppBarButton>
 									<AppBarSeparator />
 									<AppBarButton
+										x:Uid="MenuOpenInNewWindowBar"
+										Click="NewWindowHere_Click"
+										Tag="newWindow">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE8A7;" />
+										</AppBarButton.Icon>
+									</AppBarButton>
+									<AppBarButton
 										x:Uid="MenuOpenInTerminalBar"
 										Click="TerminalHere_Click"
 										Tag="terminal">
@@ -2830,6 +2942,14 @@
 										x:Uid="MenuCopyFolderPathBar"
 										Click="CopyFolderPath_Click"
 										Tag="copyFolderPath">
+										<AppBarButton.Icon>
+											<FontIcon Glyph="&#xE8C8;" />
+										</AppBarButton.Icon>
+									</AppBarButton>
+									<AppBarButton
+										x:Uid="MenuCopyFolderNameBar"
+										Click="CopyFolderName_Click"
+										Tag="copyFolderName">
 										<AppBarButton.Icon>
 											<FontIcon Glyph="&#xE8C8;" />
 										</AppBarButton.Icon>
@@ -3187,6 +3307,36 @@
 					ScrollViewer.VerticalScrollBarVisibility="Auto"
 					TextWrapping="Wrap"
 					VerticalContentAlignment="Top" />
+			</StackPanel>
+		</ContentDialog>
+
+		<!-- コミットを指すブランチを作るときに、ブランチ名を入力するダイアログ。作ったブランチへの切り替え(チェックアウト)は行わない。ポップアップとして開くまで場所を取らないため、ページの他の内容と並べて置いてよい。開くたびに対象のコミットと入力欄をコードビハインドで詰め直す。 -->
+		<ContentDialog
+			x:Uid="BranchDialog"
+			x:Name="BranchDialog"
+			DefaultButton="Primary"
+			Opened="BranchDialog_Opened"
+			PrimaryButtonClick="BranchDialog_PrimaryButtonClick">
+			<StackPanel Spacing="8">
+
+				<!-- ブランチを作る先のコミット。右クリックした行と食い違っていないことを確かめられるよう、短縮ハッシュと件名を掲げる。 -->
+				<TextBlock
+					x:Name="BranchTargetNotice"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextTrimming="CharacterEllipsis" />
+				<TextBox
+					x:Uid="BranchNameBox"
+					x:Name="BranchNameBox"
+					TextChanged="BranchName_Changed" />
+
+				<!-- ブランチを作れない理由。既にある名前を打った時点で現れ、名前を直せば消える。失敗は打ち込んでいる場所のすぐ下で知らせ、押してから気づかせない。 -->
+				<TextBlock
+					x:Name="BranchErrorNotice"
+					Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextWrapping="Wrap"
+					Visibility="Collapsed" />
 			</StackPanel>
 		</ContentDialog>
 	</Grid>

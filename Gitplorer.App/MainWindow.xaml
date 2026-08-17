@@ -22,7 +22,16 @@
 		<TitleBar
 			x:Name="AppTitleBar"
 			Title="Gitplorer"
-			BackRequested="OnTitleBarBackRequested">
+			BackRequested="OnTitleBarBackRequested"
+			IsPaneToggleButtonVisible="True"
+			PaneToggleRequested="OnTitleBarPaneToggleRequested">
+
+			<!-- アプリメニュー。左端のハンバーガーボタン(パントグルボタン)から開く。タイトルバーの標準ボタンを流用することで、見た目・当たり判定・テーマ追従を独自に作り込まずに済ませている。メニューはタイトルバーの下端左寄せで出し、ボタンの真下に現れるようにする。 -->
+			<FlyoutBase.AttachedFlyout>
+				<MenuFlyout Placement="BottomEdgeAlignedLeft">
+					<MenuFlyoutItem x:Uid="AppMenuExit" Click="OnAppMenuExitClick" />
+				</MenuFlyout>
+			</FlyoutBase.AttachedFlyout>
 
 			<!-- 見出し左のアプリアイコン。アイコン枠は 16 論理 px のため、修飾子を外した名前で指しておき、実際の一枚(TitleBarIcon.scale-NNN.png)は MRT が表示スケールに応じて選ぶ。 -->
 			<TitleBar.IconSource>
@@ -30,9 +39,10 @@
 			</TitleBar.IconSource>
 		</TitleBar>
 
-		<Frame x:Name="RootFrame" Grid.Row="1" />
+		<!-- 本体ページ(MainPage)の差し込み先。ページはウィンドウごとのサービススコープから生成してコード側で差し込むため、型を指してナビゲートする Frame ではなく素の入れ物を置く。 -->
+		<Grid x:Name="RootHost" Grid.Row="1" />
 
-		<!-- 設定ページの差し込み先。本体(RootFrame)と同じ行へ常に重ね、当たり判定の有無で本体表示と設定表示を切り替える。中身(SettingsView)は宿主ページ(SettingsHostPage)へ載せて Frame でナビゲートし、EntranceNavigationTransitionInfo(フェードと下からの軽いスライド)で現し、戻る(GoBack)でその逆再生で退ける。退いた先は透明な土台ページ(BackdropPage)で、その間は当たり判定を切って本体へ操作を通す。これらの遷移は OS の「アニメーションを表示する」設定がオフのとき自動で抑制される。 -->
+		<!-- 設定ページの差し込み先。本体(RootHost)と同じ行へ常に重ね、当たり判定の有無で本体表示と設定表示を切り替える。中身(SettingsView)は宿主ページ(SettingsHostPage)へ載せて Frame でナビゲートし、EntranceNavigationTransitionInfo(フェードと下からの軽いスライド)で現し、戻る(GoBack)でその逆再生で退ける。退いた先は透明な土台ページ(BackdropPage)で、その間は当たり判定を切って本体へ操作を通す。これらの遷移は OS の「アニメーションを表示する」設定がオフのとき自動で抑制される。 -->
 		<Frame
 			x:Name="SettingsFrame"
 			Grid.Row="1"

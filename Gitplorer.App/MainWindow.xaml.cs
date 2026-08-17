@@ -18,12 +18,21 @@ using Romly.WinUI.Common.Windowing;
 namespace Gitplorer_App;
 
 /// <summary>
-/// The application window. This hosts a Frame that displays pages. Add your
-/// UI and logic to MainPage.xaml / MainPage.xaml.cs instead of here so you
-/// can use Page features such as navigation events and the Loaded lifecycle.
+/// アプリのウィンドウ。本体ページ(MainPage)と、その上に重ねる設定画面を載せる。UI と操作の中身はここではなく MainPage.xaml / MainPage.xaml.cs へ置く。
+/// ウィンドウは何枚でも開ける。現在地・履歴・フォルダー監視といったウィンドウごとに独立する物は、ウィンドウ 1 枚につき 1 つ作るサービススコープから解決し、閉じる際にそのスコープごと破棄する。テーマ・お気に入り・各種キャッシュはアプリ全体で 1 つを共有し、どのウィンドウの変更も他のウィンドウへ即座に届く。
 /// </summary>
 public sealed partial class MainWindow : Window
 {
+	/// <summary>
+	/// 新しいウィンドウを開く位置を、開き元のウィンドウからずらす量(DIP)。真上に重ねると開いたことが判らないため、タイトルバーの高さに近い分だけ右下へ送る。
+	/// </summary>
+	private const int CascadeOffsetDip = 28;
+
+	/// <summary>
+	/// このウィンドウ専用のサービススコープ。ウィンドウごとに独立する ViewModel と監視をここから解決し、ウィンドウを閉じる際にまとめて破棄する。
+	/// </summary>
+	private readonly IServiceScope scope;
+
 	/// <summary>
 	/// ページと共有するルート ViewModel。ウィンドウの前面復帰時に現在地を読み直すために保持する。
 	/// </summary>
@@ -35,18 +44,46 @@ public sealed partial class MainWindow : Window
 	private readonly AppearanceViewModel appearance;
 
 	/// <summary>
-	/// ウィンドウ位置・サイズの永続化先。終了時に現在の配置を書き出し、起動時に読み戻す。
+	/// ウィンドウ位置・サイズの永続化先。閉じる際に現在の配置を自分の番号のスロットへ書き出し、開く際に読み戻す。
 	/// </summary>
 	private readonly WindowPlacementStore placementStore = new();
+
+	/// <summary>
+	/// アプリ全体のセッションストア。個別に閉じるときに自分のスロットを記録から外すために使う。スロットへの通常の読み書きは ViewModel が行う。
+	/// </summary>
+	private readonly ISessionStore sessionStore;
+
+	/// <summary>
+	/// このウィンドウのセッション上の番号。セッションストアのスロットとウィンドウ配置の保存先を指す。
+	/// </summary>
+	private readonly int windowId;
 
 	/// <summary>
 	/// 外部の比較アプリへ渡した一時ファイルの置き場。起動時に過去セッションの残骸を一掃し、終了時に自分の分をベストエフォートで片付ける。
 	/// </summary>
 	private readonly DiffTempStore diffTempStore;
 
-	public MainWindow()
+	/// <summary>
+	/// ウィンドウを組み立てる。
+	/// </summary>
+	/// <param name="options">このウィンドウが最初に表示するフォルダーとビュー、引き継ぐセッション状態の指示。</param>
+	/// <param name="openAt">開き位置の指定。既存のウィンドウから開かれた場合はその配置をずらしたものを渡す。null なら自分の番号で保存済みの配置で開く。</param>
+	public MainWindow(StartupOptions options, WindowPlacement? openAt)
 	{
 		InitializeComponent();
+
+		App.RegisterWindow(this);
+
+		scope = App.Services.CreateScope();
+
+		// このウィンドウのセッション上のスロットを確定する。セッション復元では記録済みの状態(採番済み)をそのまま引き継ぎ、新しく開くウィンドウはここで採番して記録へ加わる。スコープ内の ViewModel が自分のスロットを読み書きできるよう、解決より先に番号と状態を届けておく。
+		sessionStore = App.Services.GetRequiredService<ISessionStore>();
+		WindowSessionState sessionState = options.SessionState ?? new WindowSessionState();
+		windowId = sessionState.Id > 0 ? sessionState.Id : sessionStore.AddWindow(sessionState);
+		scope.ServiceProvider.GetRequiredService<WindowSessionContext>().Initialize(windowId, sessionState);
+
+		// タスクバーのボタンはウィンドウが表示された時点のタイトルで幅が測られ、Windows 11 ではその後タイトルが長くなっても幅が広がらない。最初のフォルダーへの移動を待たずに、起動先のフォルダー名を含めたタイトルをここで設定し、ボタンの幅を最初から確保する。
+		Title = ComposeWindowTitle(ShellViewModel.GetFolderDisplayName(options.TargetPath ?? sessionState.LastPath, App.Services.GetRequiredService<IRecycleBinFolder>()));
 
 		ExtendsContentIntoTitleBar = true;
 		SetTitleBar(AppTitleBar);
@@ -65,21 +102,21 @@ public sealed partial class MainWindow : Window
 		// 表示言語の選択が変わったら再起動を促す。読み込み済みの UI は言語を動的に差し替えられず、反映には起動し直しが要る。
 		appearance.LanguageChanged += OnAppearanceLanguageChanged;
 
-		// 保存済みの配置があれば、表示前に復元してちらつきを避ける。無ければ既定サイズのまま開く。
-		WindowPlacement? placement = placementStore.Load();
+		// 開き位置の指定があればそれに従い、無ければ自分の番号で保存済みの配置を使う。いずれも表示前に当ててちらつきを避ける。どちらも無ければ既定サイズのまま開く。
+		WindowPlacement? placement = openAt ?? placementStore.Load(windowId);
 		if (placement is not null)
 		{
 			WindowPlacementService.Apply(AppWindow, placement);
 		}
 
-		// 終了時に現在の配置を保存する。ウィンドウがまだ生存している Closing で捕捉する。
+		// 閉じる際の後始末は、ウィンドウがまだ生存している Closing で捕捉する。
 		AppWindow.Closing += OnAppWindowClosing;
 
-		viewModel = App.Services.GetRequiredService<ShellViewModel>();
-
-		// 過去のセッションが消し損ねた差分用の一時ファイルを一掃する。比較アプリに掴まれている可能性が最も低いのが起動時のため、この時点で行う。UI の立ち上がりを待たせないようバックグラウンドで走らせる。
+		viewModel = scope.ServiceProvider.GetRequiredService<ShellViewModel>();
 		diffTempStore = App.Services.GetRequiredService<DiffTempStore>();
-		_ = Task.Run(diffTempStore.SweepStale);
+
+		// 複数のウィンドウをタスクバーや Alt+Tab の一覧で見分けられるよう、表示中のフォルダー名をウィンドウのタイトルへ反映する。本体ページが最初の現在地を設定するより先に購読しておく。
+		viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
 		// ファイル監視の取りこぼしに対する保険。ターミナルで git を操作して戻ってきた場合など、前面へ復帰したときに現在地を読み直す。
 		Activated += OnActivated;
@@ -87,7 +124,8 @@ public sealed partial class MainWindow : Window
 		// 設定を開く Ctrl+, の登録は読み込み後まで遅らせる。初回レイアウト前に KeyboardAccelerators へ加えると異常終了するため。
 		RootGrid.Loaded += OnRootGridLoaded;
 
-		RootFrame.Navigate(typeof(MainPage));
+		// 本体ページはこのウィンドウのスコープから解決した ViewModel を束ねるため、型を指すナビゲートではなく、スコープと自分自身を渡して直に組み立てる。
+		RootHost.Children.Add(new MainPage(scope.ServiceProvider, this, options));
 
 		// 設定オーバーレイ用の Frame を透明な土台ページへ無遷移で移し、閉じる(GoBack)操作の到達先を用意する。土台の間は当たり判定を切って本体へ操作を通す。
 		SettingsFrame.Navigate(typeof(BackdropPage));
@@ -129,7 +167,34 @@ public sealed partial class MainWindow : Window
 
 
 	/// <summary>
-	/// 本体の上へ設定画面を重ねて表示する。タイトルバーの見出しを「設定」へ差し替え、左に戻るボタンを出す。設定面は透明でウィンドウの Mica を透かすため、本体(RootFrame)は畳んで背後に出ないようにする。ツールバーの歯車ボタンと Ctrl+, から呼ばれる。
+	/// 現在地の移動に追随して、ウィンドウのタイトル(タスクバーや Alt+Tab の一覧に出る名前)を「フォルダー名 - Gitplorer」へ更新する。ウィンドウ内のタイトルバーの見出し(AppTitleBar)はアプリ名のままにし、こちらは変えない。
+	/// </summary>
+	private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+	{
+		if (e.PropertyName == nameof(ShellViewModel.CurrentFolderName))
+		{
+			Title = ComposeWindowTitle(viewModel.CurrentFolderName);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// ウィンドウのタイトル(タスクバーや Alt+Tab の一覧に出る名前)を「フォルダー名 - Gitplorer」の形へ組み立てる。フォルダー名が空ならアプリ名だけにする。
+	/// </summary>
+	/// <param name="folderName">表示中のフォルダーの表示名。未確定なら空文字列。</param>
+	/// <returns>ウィンドウのタイトルに用いる文字列。</returns>
+	private static string ComposeWindowTitle(string folderName)
+	{
+		return folderName.Length > 0 ? $"{folderName} - Gitplorer" : "Gitplorer";
+	}
+
+
+
+
+	/// <summary>
+	/// 本体の上へ設定画面を重ねて表示する。タイトルバーの見出しを「設定」へ差し替え、左に戻るボタンを出す。設定面は透明でウィンドウの Mica を透かすため、本体(RootHost)は畳んで背後に出ないようにする。ツールバーの歯車ボタンと Ctrl+, から呼ばれる。
 	/// </summary>
 	public void OpenSettings()
 	{
@@ -146,7 +211,7 @@ public sealed partial class MainWindow : Window
 		SettingsFrame.Navigate(typeof(SettingsHostPage), null, new EntranceNavigationTransitionInfo());
 		(SettingsFrame.Content as SettingsHostPage)?.SetContent(settings);
 
-		RootFrame.Visibility = Visibility.Collapsed;
+		RootHost.Visibility = Visibility.Collapsed;
 
 		AppTitleBar.Title = Loc.Get("SettingsTitle");
 		AppTitleBar.IsBackButtonVisible = true;
@@ -166,7 +231,7 @@ public sealed partial class MainWindow : Window
 		}
 
 		// 本体を先に表示へ戻し、設定面が退場アニメーションで退く間に背後から現れるようにする。
-		RootFrame.Visibility = Visibility.Visible;
+		RootHost.Visibility = Visibility.Visible;
 
 		SettingsFrame.GoBack();
 
@@ -186,6 +251,28 @@ public sealed partial class MainWindow : Window
 	private void OnTitleBarBackRequested(TitleBar sender, object args)
 	{
 		CloseSettings();
+	}
+
+
+
+
+	/// <summary>
+	/// タイトルバー左端のハンバーガーボタンで、タイトルバーに取り付けたアプリメニューを開く。
+	/// </summary>
+	private void OnTitleBarPaneToggleRequested(TitleBar sender, object args)
+	{
+		Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.ShowAttachedFlyout(AppTitleBar);
+	}
+
+
+
+
+	/// <summary>
+	/// アプリメニューの「アプリを終了」。開いているすべてのウィンドウを閉じてアプリを終える。
+	/// </summary>
+	private void OnAppMenuExitClick(object sender, RoutedEventArgs e)
+	{
+		App.ExitApplication();
 	}
 
 
@@ -217,10 +304,15 @@ public sealed partial class MainWindow : Window
 
 
 	/// <summary>
-	/// 表示言語の選択が変わったら、再起動して反映するかを尋ねる。
+	/// 表示言語の選択が変わったら、再起動して反映するかを尋ねる。外観設定は全ウィンドウで 1 つを共有するためこの通知はすべてのウィンドウへ届くが、尋ねるのは選択を行った前面のウィンドウだけにして、同じ問いが枚数分並ばないようにする。
 	/// </summary>
 	private async void OnAppearanceLanguageChanged(object? sender, EventArgs e)
 	{
+		if (App.ActiveWindow != this)
+		{
+			return;
+		}
+
 		var dialog = new ContentDialog
 		{
 			XamlRoot = Content.XamlRoot,
@@ -253,11 +345,12 @@ public sealed partial class MainWindow : Window
 
 
 	/// <summary>
-	/// アプリを起動し直す。表示言語の変更を読み込み済みの UI へ反映するには、いったん終了して起動し直す必要がある。終了時と同じ後始末を済ませてから、同じ実行ファイルを起動して現在のプロセスを終える。
+	/// アプリを起動し直す。表示言語の変更を読み込み済みの UI へ反映するには、いったん終了して起動し直す必要がある。後始末を済ませてから、同じ実行ファイルを起動して現在のプロセスを終える。<see cref="Environment.Exit"/> は他のウィンドウの閉じる処理を経ないため、全ウィンドウの配置の保存とプロセス全体の後始末もここで済ませる。セッションの記録は開いているウィンドウのスロットがそのまま残るため、起動し直した後は今の顔ぶれがすべて開き直される。
 	/// </summary>
 	private void RestartApplication()
 	{
-		PersistAndCleanup();
+		App.SaveAllWindowPlacements();
+		CleanupProcess();
 
 		string? path = Environment.ProcessPath;
 
@@ -273,22 +366,90 @@ public sealed partial class MainWindow : Window
 
 
 	/// <summary>
-	/// ウィンドウが閉じられる直前に、終了時の後始末を行う。
+	/// 新しいウィンドウを開く。サイドバーまわりの設えはこのウィンドウの現在の状態の写しを引き継がせ、フォルダーだけ指定の場所で開く。
 	/// </summary>
-	private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+	/// <param name="folderPath">新しいウィンドウが表示するフォルダーのフルパス。</param>
+	public void OpenNewWindow(string folderPath)
 	{
-		PersistAndCleanup();
+		WindowSessionState seed = viewModel.CaptureWindowState();
+		seed.LastPath = folderPath;
+		new MainWindow(new StartupOptions { TargetPath = folderPath, SessionState = seed }, CascadedPlacement()).Activate();
 	}
 
 
 
 
 	/// <summary>
-	/// 現在の位置・サイズ・最大化状態を保存し、差分用の一時ファイルを片付ける。片付けはベストエフォートで、比較アプリが開いたままで消せないファイルは次回起動時の一掃に任せる。終了時と再起動時の双方から呼ぶ。
+	/// このウィンドウの配置を右下へ少しずらしたものを、新しいウィンドウの開き位置として組み立てる。ずらした先が画面の外へ出る場合は復元側がワークエリア内へ収めるため、ここでは境界を気にせず送り出す。最大化中に開いた場合、そのまま最大化で開くと開き元をぴたりと覆って開いたことが判らないため、最大化は引き継がず通常時の矩形をずらした位置で開く。
 	/// </summary>
-	private void PersistAndCleanup()
+	/// <returns>新しいウィンドウへ渡す開き位置。</returns>
+	private WindowPlacement CascadedPlacement()
 	{
-		placementStore.Save(WindowPlacementService.Capture(AppWindow));
+		WindowPlacement placement = WindowPlacementService.Capture(AppWindow);
+
+		// 配置の座標は物理ピクセルのため、ずらす量もこのウィンドウが載っているモニタの拡大率で物理化する。
+		double scale = Content.XamlRoot?.RasterizationScale ?? 1.0;
+		int offset = (int)Math.Round(CascadeOffsetDip * scale);
+
+		placement.X += offset;
+		placement.Y += offset;
+		placement.IsMaximized = false;
+		return placement;
+	}
+
+
+
+
+	/// <summary>
+	/// ウィンドウが閉じられる直前に後始末を行う。このウィンドウだけに関わる始末をまず済ませ、これが最後の 1 枚だったときに限りプロセス全体の始末を続けて行う。
+	/// セッションの記録は閉じ方で扱いを分ける。アプリの終了(全ウィンドウを閉じる)と、最後の 1 枚を閉じてセッションが終わるときは、次回起動時に開き直せるよう自分のスロットを残して配置も保存する。他のウィンドウが残る個別の閉じ方は、そのウィンドウがセッションから抜けたものとして記録から外す。
+	/// </summary>
+	private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+	{
+		var isLastWindow = App.UnregisterWindow(this);
+
+		if (App.IsExiting || isLastWindow)
+		{
+			SaveWindowPlacement();
+		}
+		else
+		{
+			sessionStore.RemoveWindow(windowId);
+			placementStore.Remove(windowId);
+		}
+
+		// 共有している外観設定は、閉じたウィンドウへ通知を送り続けないようここで購読を解く。
+		appearance.ThemeChanged -= OnAppearanceThemeChanged;
+		appearance.LanguageChanged -= OnAppearanceLanguageChanged;
+
+		// このウィンドウ専用の ViewModel と監視を破棄する。スコープを畳むと配下のフォルダー監視も閉じられる。
+		scope.Dispose();
+
+		if (isLastWindow)
+		{
+			CleanupProcess();
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// このウィンドウの現在の位置・サイズ・最大化状態を、自分の番号のスロットへ保存する。
+	/// </summary>
+	internal void SaveWindowPlacement()
+	{
+		placementStore.Save(windowId, WindowPlacementService.Capture(AppWindow));
+	}
+
+
+
+
+	/// <summary>
+	/// プロセス全体に関わる後始末を行う。差分用の一時ファイルの置き場はプロセスごとに 1 つのため、まだ開いているウィンドウがある間に消してはならず、最後のウィンドウが閉じるときだけここへ来る。片付けはベストエフォートで、比較アプリが開いたままで消せないファイルは次回起動時の一掃に任せる。
+	/// </summary>
+	private void CleanupProcess()
+	{
 		diffTempStore.CleanupSession();
 	}
 
@@ -296,12 +457,13 @@ public sealed partial class MainWindow : Window
 
 
 	/// <summary>
-	/// ウィンドウが前面へ復帰したときに現在地を読み直す。非アクティブ化のときは何もしない。表示状態を保つ読み直しのため、頻繁に呼ばれても実害はない。
+	/// ウィンドウが前面へ復帰したとき、操作の主体をこのウィンドウへ移し、現在地を読み直す。非アクティブ化のときは何もしない。表示状態を保つ読み直しのため、頻繁に呼ばれても実害はない。
 	/// </summary>
 	private void OnActivated(object sender, WindowActivatedEventArgs args)
 	{
 		if (args.WindowActivationState != WindowActivationState.Deactivated)
 		{
+			App.SetActiveWindow(this);
 			_ = viewModel.RefreshAsync();
 		}
 	}

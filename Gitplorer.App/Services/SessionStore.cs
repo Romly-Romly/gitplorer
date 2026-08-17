@@ -28,129 +28,147 @@ public sealed partial class SessionStore : ISessionStore
 
 
 	/// <summary>
-	/// 保存済みの現在地フォルダーのフルパスを JSON ファイルから読み込む。保存がまだ無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// 記録されているウィンドウのセッション状態をすべて JSON ファイルから読み込む。記録がまだ無い場合や読み書き・解析に失敗した場合は空の一覧を返す。
 	/// </summary>
-	/// <returns>現在地フォルダーのフルパス。無ければ null。</returns>
-	public string? LoadLastPath()
+	/// <returns>記録されているウィンドウのセッション状態の一覧。</returns>
+	public IReadOnlyList<WindowSessionState> LoadWindows()
 	{
-		return ReadState()?.LastPath;
+		return ReadState()?.Windows ?? [];
 	}
 
 
 
 
 	/// <summary>
-	/// 現在地フォルダーのフルパスを JSON ファイルへ書き出す。他の項目を消さないよう、現在の状態を読み込んで現在地だけを差し替えてから書き戻す。
+	/// ウィンドウの記録をすべて取り除いて JSON ファイルへ書き戻す。アプリ全体の設定は消さない。
 	/// </summary>
+	public void ClearWindows()
+	{
+		var state = ReadState() ?? new SessionState();
+		state.Windows.Clear();
+		WriteState(state);
+	}
+
+
+
+
+	/// <summary>
+	/// ウィンドウのセッション状態を採番して記録へ加え、JSON ファイルへ書き戻す。番号は記録中の最大値の次を割り当てるため、閉じて空いた番号は再利用される。
+	/// </summary>
+	/// <param name="state">記録へ加えるウィンドウのセッション状態。<see cref="WindowSessionState.Id"/> へ採番した番号を書き込む。</param>
+	/// <returns>採番した番号。</returns>
+	public int AddWindow(WindowSessionState state)
+	{
+		var session = ReadState() ?? new SessionState();
+		state.Id = session.Windows.Count == 0 ? 1 : session.Windows.Max(w => w.Id) + 1;
+		session.Windows.Add(state);
+		WriteState(session);
+		return state.Id;
+	}
+
+
+
+
+	/// <summary>
+	/// 指定した番号のウィンドウの記録を取り除き、JSON ファイルへ書き戻す。記録が無ければ何もしない。
+	/// </summary>
+	/// <param name="windowId">取り除くウィンドウの番号。</param>
+	public void RemoveWindow(int windowId)
+	{
+		var state = ReadState();
+		if (state is null || state.Windows.RemoveAll(w => w.Id == windowId) == 0)
+		{
+			return;
+		}
+
+		WriteState(state);
+	}
+
+
+
+
+	/// <summary>
+	/// 指定したウィンドウの現在地フォルダーのフルパスを JSON ファイルへ書き出す。
+	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
 	/// <param name="path">保存する現在地フォルダーのフルパス。</param>
-	public void SaveLastPath(string path)
+	public void SaveWindowLastPath(int windowId, string path)
 	{
-		var state = ReadState() ?? new SessionState();
-		state.LastPath = path;
-		WriteState(state);
+		UpdateWindow(windowId, window => window.LastPath = path);
 	}
 
 
 
 
 	/// <summary>
-	/// 保存済みのサイドバーの表示ペインを JSON ファイルから読み込む。保存がまだ無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// 指定したウィンドウのサイドバーの表示ペインを JSON ファイルへ書き出す。
 	/// </summary>
-	/// <returns>サイドバーの表示ペイン。無ければ null。</returns>
-	public SidebarPane? LoadActivePane()
-	{
-		return ReadState()?.ActivePane;
-	}
-
-
-
-
-	/// <summary>
-	/// サイドバーの表示ペインを JSON ファイルへ書き出す。他の項目を消さないよう、現在の状態を読み込んで表示ペインだけを差し替えてから書き戻す。
-	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
 	/// <param name="pane">保存するサイドバーの表示ペイン。</param>
-	public void SaveActivePane(SidebarPane pane)
+	public void SaveWindowActivePane(int windowId, SidebarPane pane)
 	{
-		var state = ReadState() ?? new SessionState();
-		state.ActivePane = pane;
-		WriteState(state);
+		UpdateWindow(windowId, window => window.ActivePane = pane);
 	}
 
 
 
 
 	/// <summary>
-	/// 保存済みの、サイドバーを表示するかどうかの状態を JSON ファイルから読み込む。保存がまだ無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// 指定したウィンドウの、サイドバーを表示するかどうかの状態を JSON ファイルへ書き出す。
 	/// </summary>
-	/// <returns>サイドバーを表示するなら true、畳むなら false。無ければ null。</returns>
-	public bool? LoadSidebarVisible()
-	{
-		return ReadState()?.SidebarVisible;
-	}
-
-
-
-
-	/// <summary>
-	/// サイドバーを表示するかどうかの状態を JSON ファイルへ書き出す。他の項目を消さないよう、現在の状態を読み込んでこの状態だけを差し替えてから書き戻す。
-	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
 	/// <param name="visible">サイドバーを表示するなら true、畳むなら false。</param>
-	public void SaveSidebarVisible(bool visible)
+	public void SaveWindowSidebarVisible(int windowId, bool visible)
 	{
-		var state = ReadState() ?? new SessionState();
-		state.SidebarVisible = visible;
-		WriteState(state);
+		UpdateWindow(windowId, window => window.SidebarVisible = visible);
 	}
 
 
 
 
 	/// <summary>
-	/// 保存済みのサイドバーの幅(DIP)を JSON ファイルから読み込む。保存がまだ無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// 指定したウィンドウのサイドバーの幅(DIP)を JSON ファイルへ書き出す。
 	/// </summary>
-	/// <returns>サイドバーの幅(DIP)。無ければ null。</returns>
-	public double? LoadSidebarWidth()
-	{
-		return ReadState()?.SidebarWidth;
-	}
-
-
-
-
-	/// <summary>
-	/// サイドバーの幅(DIP)を JSON ファイルへ書き出す。他の項目を消さないよう、現在の状態を読み込んで幅だけを差し替えてから書き戻す。
-	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
 	/// <param name="width">保存するサイドバーの幅(DIP)。</param>
-	public void SaveSidebarWidth(double width)
+	public void SaveWindowSidebarWidth(int windowId, double width)
 	{
-		var state = ReadState() ?? new SessionState();
-		state.SidebarWidth = width;
-		WriteState(state);
+		UpdateWindow(windowId, window => window.SidebarWidth = width);
 	}
 
 
 
 
 	/// <summary>
-	/// 保存済みの変更ファイル一覧ペインの幅(DIP)を JSON ファイルから読み込む。保存がまだ無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// 指定したウィンドウの変更ファイル一覧ペインの幅(DIP)を JSON ファイルへ書き出す。
 	/// </summary>
-	/// <returns>変更ファイル一覧ペインの幅(DIP)。無ければ null。</returns>
-	public double? LoadChangesPanelWidth()
-	{
-		return ReadState()?.ChangesPanelWidth;
-	}
-
-
-
-
-	/// <summary>
-	/// 変更ファイル一覧ペインの幅(DIP)を JSON ファイルへ書き出す。他の項目を消さないよう、現在の状態を読み込んで幅だけを差し替えてから書き戻す。
-	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
 	/// <param name="width">保存する変更ファイル一覧ペインの幅(DIP)。</param>
-	public void SaveChangesPanelWidth(double width)
+	public void SaveWindowChangesPanelWidth(int windowId, double width)
+	{
+		UpdateWindow(windowId, window => window.ChangesPanelWidth = width);
+	}
+
+
+
+
+	/// <summary>
+	/// 指定した番号のウィンドウのスロットへ変更を適用し、JSON ファイルへ書き戻す。他の項目を消さないよう、現在の状態を読み込んで該当スロットだけを書き換える。スロットが見付からなければその番号で作る。ファイルの記録と開いているウィンドウの食い違いで保存が空振りしないようにするため。
+	/// </summary>
+	/// <param name="windowId">書き換えるウィンドウの番号。</param>
+	/// <param name="update">スロットへ適用する変更。</param>
+	private void UpdateWindow(int windowId, Action<WindowSessionState> update)
 	{
 		var state = ReadState() ?? new SessionState();
-		state.ChangesPanelWidth = width;
+		var window = state.Windows.FirstOrDefault(w => w.Id == windowId);
+
+		if (window is null)
+		{
+			window = new WindowSessionState { Id = windowId };
+			state.Windows.Add(window);
+		}
+
+		update(window);
 		WriteState(state);
 	}
 
@@ -177,6 +195,32 @@ public sealed partial class SessionStore : ISessionStore
 	{
 		var state = ReadState() ?? new SessionState();
 		state.ShowHiddenFiles = show;
+		WriteState(state);
+	}
+
+
+
+
+	/// <summary>
+	/// 保存済みの、ファイル一覧でフォルダーをファイルより先頭にまとめて並べるかどうかの設定を JSON ファイルから読み込む。保存がまだ無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// </summary>
+	/// <returns>フォルダーを先頭にまとめるなら true、フォルダーとファイルを混ぜて並べるなら false。無ければ null。</returns>
+	public bool? LoadSortFoldersFirst()
+	{
+		return ReadState()?.SortFoldersFirst;
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧でフォルダーをファイルより先頭にまとめて並べるかどうかの設定を JSON ファイルへ書き出す。他の項目を消さないよう、現在の状態を読み込んでこの設定だけを差し替えてから書き戻す。
+	/// </summary>
+	/// <param name="foldersFirst">フォルダーを先頭にまとめるなら true、フォルダーとファイルを混ぜて並べるなら false。</param>
+	public void SaveSortFoldersFirst(bool foldersFirst)
+	{
+		var state = ReadState() ?? new SessionState();
+		state.SortFoldersFirst = foldersFirst;
 		WriteState(state);
 	}
 
@@ -236,11 +280,13 @@ public sealed partial class SessionStore : ISessionStore
 
 
 	/// <summary>
-	/// JSON ファイルからセッション状態を読み込む。ファイルが無い場合や読み書き・解析に失敗した場合は null を返す。
+	/// JSON ファイルからセッション状態を読み込む。ファイルが無い場合や読み書き・解析に失敗した場合は null を返す。ウィンドウ別の項目をファイル直下に 1 つずつ持つ以前の形式を読んだ場合は、その内容を 1 枚のウィンドウの記録として取り込み、以降の書き出しから今の形式だけにする。
 	/// </summary>
 	/// <returns>読み込んだセッション状態。読み込めなければ null。</returns>
 	private SessionState? ReadState()
 	{
+		SessionState? state;
+
 		try
 		{
 			if (!File.Exists(filePath))
@@ -249,12 +295,35 @@ public sealed partial class SessionStore : ISessionStore
 			}
 
 			var json = File.ReadAllText(filePath);
-			return JsonSerializer.Deserialize(json, SessionJsonContext.Default.SessionState);
+			state = JsonSerializer.Deserialize(json, SessionJsonContext.Default.SessionState);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
 		{
 			return null;
 		}
+
+		if (state is not null && state.Windows.Count == 0 &&
+			(state.LastPath is not null || state.ActivePane is not null || state.SidebarVisible is not null || state.SidebarWidth is not null || state.ChangesPanelWidth is not null))
+		{
+			state.Windows.Add(new WindowSessionState
+			{
+				Id = 1,
+				LastPath = state.LastPath,
+				ActivePane = state.ActivePane,
+				SidebarVisible = state.SidebarVisible,
+				SidebarWidth = state.SidebarWidth,
+				ChangesPanelWidth = state.ChangesPanelWidth,
+			});
+
+			// 取り込んだ項目は null にして、書き戻し時に以前の形式の項目が残らないようにする。
+			state.LastPath = null;
+			state.ActivePane = null;
+			state.SidebarVisible = null;
+			state.SidebarWidth = null;
+			state.ChangesPanelWidth = null;
+		}
+
+		return state;
 	}
 
 
@@ -286,32 +355,37 @@ public sealed partial class SessionStore : ISessionStore
 
 
 	/// <summary>
-	/// JSON ファイルへ読み書きするセッション状態の入れ物。項目を足すときはここへプロパティを加える。
+	/// JSON ファイルへ読み書きするセッション状態の入れ物。項目を足すときはここへプロパティを加える。ウィンドウごとの項目は <see cref="Windows"/> の各要素が持ち、ここへ直に置くのはアプリ全体で 1 つの設定だけ。
 	/// </summary>
 	private sealed class SessionState
 	{
 		/// <summary>
-		/// 前回表示していた現在地フォルダーのフルパス。
+		/// 記録されているウィンドウのセッション状態。開いているウィンドウ 1 枚につき 1 要素。
+		/// </summary>
+		public List<WindowSessionState> Windows { get; set; } = [];
+
+		/// <summary>
+		/// 現在地フォルダーのフルパス。ウィンドウ別の項目をファイル直下に持つ以前の形式の読み込み専用で、読み込み時に <see cref="Windows"/> へ取り込み、書き出しには使わない。
 		/// </summary>
 		public string? LastPath { get; set; }
 
 		/// <summary>
-		/// 前回表示していたサイドバーのペイン。保存がまだ無ければ null。
+		/// サイドバーの表示ペイン。以前の形式の読み込み専用で、読み込み時に <see cref="Windows"/> へ取り込み、書き出しには使わない。
 		/// </summary>
 		public SidebarPane? ActivePane { get; set; }
 
 		/// <summary>
-		/// 前回の、サイドバーを表示するかどうかの状態。保存がまだ無ければ null。
+		/// サイドバーを表示するかどうかの状態。以前の形式の読み込み専用で、読み込み時に <see cref="Windows"/> へ取り込み、書き出しには使わない。
 		/// </summary>
 		public bool? SidebarVisible { get; set; }
 
 		/// <summary>
-		/// 前回のサイドバーの幅(DIP)。保存がまだ無ければ null。
+		/// サイドバーの幅(DIP)。以前の形式の読み込み専用で、読み込み時に <see cref="Windows"/> へ取り込み、書き出しには使わない。
 		/// </summary>
 		public double? SidebarWidth { get; set; }
 
 		/// <summary>
-		/// 前回のコミットログの変更ファイル一覧ペインの幅(DIP)。保存がまだ無ければ null。
+		/// コミットログの変更ファイル一覧ペインの幅(DIP)。以前の形式の読み込み専用で、読み込み時に <see cref="Windows"/> へ取り込み、書き出しには使わない。
 		/// </summary>
 		public double? ChangesPanelWidth { get; set; }
 
@@ -319,6 +393,11 @@ public sealed partial class SessionStore : ISessionStore
 		/// 前回の、隠しファイル・隠しフォルダーを表示するかどうかの設定。保存がまだ無ければ null。
 		/// </summary>
 		public bool? ShowHiddenFiles { get; set; }
+
+		/// <summary>
+		/// 前回の、ファイル一覧でフォルダーをファイルより先頭にまとめて並べるかどうかの設定。保存がまだ無ければ null。
+		/// </summary>
+		public bool? SortFoldersFirst { get; set; }
 
 		/// <summary>
 		/// 前回の、お気に入りペインをツリー表示にするかどうかの設定。保存がまだ無ければ null。
@@ -335,9 +414,9 @@ public sealed partial class SessionStore : ISessionStore
 
 
 	/// <summary>
-	/// <see cref="SessionState"/> のシリアライズ情報を source-gen で生成するコンテキスト。トリム配布(PublishTrimmed)でも対象型のメンバが削られないよう、リフレクションではなくこの生成メタデータ経由で読み書きする。表示ペインの種類は列挙値のため、数値ではなく名前として読み書きし、列挙の増減や並べ替えがあっても保存済みの値を取り違えないようにする。SessionState が private のため、コンテキストもこのクラスの入れ子として持つ。
+	/// <see cref="SessionState"/> のシリアライズ情報を source-gen で生成するコンテキスト。トリム配布(PublishTrimmed)でも対象型のメンバが削られないよう、リフレクションではなくこの生成メタデータ経由で読み書きする。表示ペインの種類は列挙値のため、数値ではなく名前として読み書きし、列挙の増減や並べ替えがあっても保存済みの値を取り違えないようにする。null のプロパティは書き出しから省き、読み込み専用の項目や未保存の項目がファイルに現れないようにする。SessionState が private のため、コンテキストもこのクラスの入れ子として持つ。
 	/// </summary>
-	[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
+	[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 	[JsonSerializable(typeof(SessionState))]
 	private sealed partial class SessionJsonContext : JsonSerializerContext
 	{

@@ -1238,6 +1238,113 @@ public sealed class GitService
 
 
 	/// <summary>
+	/// 指定リポジトリのローカルブランチ名をすべて読む。ブランチを作るダイアログで、既に使われている名前を打ち込ませないために用いる。ブランチ名が衝突するのはローカル同士だけのため、リモート追跡枝は含めない。
+	/// </summary>
+	/// <param name="gitPath">対象リポジトリの .git ディレクトリのパス。</param>
+	/// <returns>リポジトリにあるすべてのローカルブランチ名。読めなければ空。</returns>
+	public IReadOnlyList<string> GetLocalBranchNames(string gitPath)
+	{
+		try
+		{
+			using var repo = new Repository(gitPath);
+			return repo.Branches.Where(branch => !branch.IsRemote).Select(branch => branch.FriendlyName).ToArray();
+		}
+		catch (Exception ex) when (ex is LibGit2SharpException or IOException or ArgumentException or UnauthorizedAccessException)
+		{
+			return [];
+		}
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// 指定リポジトリで、指定のコミットを指すブランチを作る。参照を一つ書き足すだけで、作ったブランチへの切り替え(チェックアウト)は行わず、HEAD と作業ツリーには手を触れない。同名のブランチが既にあるときは上書きせず、その旨を返す。
+	/// </summary>
+	/// <param name="gitPath">対象リポジトリの .git ディレクトリのパス。</param>
+	/// <param name="sha">ブランチが指すコミットの完全なハッシュ。</param>
+	/// <param name="name">ブランチ名。前後の空白は落として扱う。</param>
+	/// <returns>ブランチ作成の結果の区分。成功・同名あり・不正な名前・その他の失敗を区別する。</returns>
+	public BranchResult CreateBranch(string gitPath, string sha, string name)
+	{
+		name = name.Trim();
+
+		// ブランチは refs/heads/ の下のリファレンスとして作られるため、その完全な名前で git のリファレンス名の規則に照らす。空白やコロン等を含む名前はここで弾き、書き込みへ進ませない。
+		if (name.Length == 0 || !Reference.IsValidName($"refs/heads/{name}"))
+		{
+			return BranchResult.InvalidName;
+		}
+
+		try
+		{
+			using var repo = new Repository(gitPath);
+			repo.Branches.Add(name, sha);
+			return BranchResult.Success;
+		}
+		catch (NameConflictException)
+		{
+			return BranchResult.AlreadyExists;
+		}
+		catch (Exception ex) when (ex is LibGit2SharpException or IOException or ArgumentException or UnauthorizedAccessException)
+		{
+			return BranchResult.Failed;
+		}
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// 指定リポジトリで、名前を指定したローカルブランチへ切り替える(チェックアウトする)。未コミットの変更が切り替えで書き換わる位置にあるときは、何も書き換えずに退く。上書きを強行する手段は持たず、安全に済む場合に限って HEAD と作業ツリーを切り替える。
+	/// </summary>
+	/// <param name="gitPath">対象リポジトリの .git ディレクトリのパス。</param>
+	/// <param name="name">切り替え先のローカルブランチ名。</param>
+	/// <returns>切り替えの結果の区分。成功・未コミットの変更に阻まれた・対象が無い・その他の失敗を区別する。</returns>
+	public CheckoutResult CheckoutBranch(string gitPath, string name)
+	{
+		try
+		{
+			using var repo = new Repository(gitPath);
+
+			// リモート追跡枝への切り替えは detached HEAD を生むため対象にしない。ローカルブランチだけを切り替え先と認める。
+			if (repo.Branches[name] is not Branch branch || branch.IsRemote)
+			{
+				return CheckoutResult.NotFound;
+			}
+
+			Commands.Checkout(repo, branch);
+			return CheckoutResult.Success;
+		}
+		catch (CheckoutConflictException)
+		{
+			// 切り替えで書き換わるファイルに未コミットの変更が重なっている。チェックアウトは何も書き換えずに失敗するため、リポジトリはそのまま。
+			return CheckoutResult.LocalChangesBlocked;
+		}
+		catch (Exception ex) when (ex is LibGit2SharpException or IOException or ArgumentException or UnauthorizedAccessException)
+		{
+			return CheckoutResult.Failed;
+		}
+	}
+
+
+
+
+
+
+
+
+
+	/// <summary>
 	/// 指定リポジトリで、指定のコミットへタグを付ける。注釈を与えたときは注釈付きタグとして貼った人の署名と日時を刻み、与えなかったときはコミットを指すだけの軽量タグにする。同名のタグが既にあるときは上書きせず、その旨を返す。
 	/// </summary>
 	/// <param name="gitPath">対象リポジトリの .git ディレクトリのパス。</param>
