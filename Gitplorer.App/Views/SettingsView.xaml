@@ -9,11 +9,13 @@
 	mc:Ignorable="d">
 
 	<!-- 設定ページの中身。左の NavigationView で大分類を選び、選んだ分類の中身だけを右へ出す。各分類の中身は名前付きの StackPanel として持ち、選択(Tag)に応じてコードビハインドが表示を切り替える。設定項目が増えたら分類を足して育てられる構造にする。 -->
+	<!-- ペインは常に開いたままにし、開閉ボタンは出さない。PaneDisplayMode を Auto ではなく Left で固定しているため、幅が狭まってもペインが畳まれることはない。 -->
 	<NavigationView
 		x:Name="SettingsNav"
 		PaneDisplayMode="Left"
 		OpenPaneLength="220"
 		IsBackButtonVisible="Collapsed"
+		IsPaneToggleButtonVisible="False"
 		IsSettingsVisible="False"
 		SelectionChanged="OnNavSelectionChanged">
 
@@ -69,7 +71,7 @@
 					</tkcontrols:SettingsCard>
 				</StackPanel>
 
-				<!-- このアプリについて。アプリ名とバージョン、著作権表記を出す。 -->
+				<!-- このアプリについて。アプリ名とバージョン、著作権表記と、配布元のリポジトリへの導線を出す。 -->
 				<StackPanel x:Name="PageAbout" Spacing="4" Visibility="Collapsed">
 					<TextBlock
 						x:Uid="SettingsAboutHeader"
@@ -82,6 +84,20 @@
 						Text="© 2026 Romly All rights reserved."
 						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
 						TextWrapping="Wrap" />
+
+					<!-- 配布元のリポジトリ。押すと既定のブラウザーでリポジトリのページを開く。行の右端のアイコンは、遷移先がアプリの外であることを示す。 -->
+					<tkcontrols:SettingsCard
+						x:Uid="SettingsRepositoryCard"
+						Margin="0,12,0,0"
+						IsClickEnabled="True"
+						Click="OnRepositoryCardClick">
+						<tkcontrols:SettingsCard.HeaderIcon>
+							<FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE71B;" />
+						</tkcontrols:SettingsCard.HeaderIcon>
+						<tkcontrols:SettingsCard.ActionIcon>
+							<FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8A7;" />
+						</tkcontrols:SettingsCard.ActionIcon>
+					</tkcontrols:SettingsCard>
 				</StackPanel>
 			</Grid>
 		</ScrollViewer>

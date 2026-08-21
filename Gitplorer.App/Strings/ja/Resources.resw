@@ -63,6 +63,9 @@
 	<data name="SettingsTitle" xml:space="preserve">
 		<value>設定</value>
 	</data>
+	<data name="AppMenuAbout.Text" xml:space="preserve">
+		<value>このアプリについて</value>
+	</data>
 	<data name="AppMenuExit.Text" xml:space="preserve">
 		<value>アプリを終了</value>
 	</data>
@@ -107,6 +110,12 @@
 	<!-- 設定ページ: このアプリについて -->
 	<data name="SettingsAboutHeader.Text" xml:space="preserve">
 		<value>このアプリについて</value>
+	</data>
+	<data name="SettingsRepositoryCard.Header" xml:space="preserve">
+		<value>リポジトリ</value>
+	</data>
+	<data name="SettingsRepositoryCard.Description" xml:space="preserve">
+		<value>ソースコードと最新版の配布はこちら。</value>
 	</data>
 
 	<!-- 表示言語の変更に伴う再起動の確認 -->
@@ -256,6 +265,9 @@
 	</data>
 	<data name="FilesSelectorItem.Text" xml:space="preserve">
 		<value>ファイル</value>
+	</data>
+	<data name="SplitSelectorItem.Text" xml:space="preserve">
+		<value>分割</value>
 	</data>
 	<data name="RefPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
 		<value>ブランチ・タグの一覧</value>

@@ -1677,9 +1677,12 @@
 				BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
 				BorderThickness="1,1,0,0"
 				CornerRadius="8,0,0,0">
+				<!-- 行は上から、タブ行・コミットログ・上下の境界・ファイル一覧・ステータスバー。コミットログとファイル一覧は畳むほうの行の高さを 0 にして出し入れし、分割表示では両方を星の重みで分け合う。境界の行は分割表示のときだけ中身が現れ、それ以外では高さを持たない。 -->
 				<Grid.RowDefinitions>
 					<RowDefinition Height="Auto" />
-					<RowDefinition Height="*" />
+					<RowDefinition x:Name="LogRow" Height="*" />
+					<RowDefinition Height="Auto" />
+					<RowDefinition x:Name="FilesRow" Height="0" />
 					<RowDefinition Height="Auto" />
 				</Grid.RowDefinitions>
 
@@ -1696,13 +1699,17 @@
 						VerticalAlignment="Center"
 						Orientation="Horizontal"
 						Spacing="12">
-						<!-- ビュー切替タブ。フォルダーの種類によらず常に表示し、選択の制御はコード側で行う。 -->
+						<!-- ビュー切替タブ。フォルダーの種類によらず常に表示し、選択の制御はコード側で行う。分割はコミットログとファイル一覧を上下に並べるもので、コミットログを持たない非リポジトリのフォルダーでは選べない。 -->
 						<SelectorBar
 							x:Name="ViewSelectorBar"
 							VerticalAlignment="Center"
 							SelectionChanged="ViewSelectorBar_SelectionChanged">
 							<SelectorBarItem x:Uid="LogSelectorItem" x:Name="LogSelectorItem" />
 							<SelectorBarItem x:Uid="FilesSelectorItem" x:Name="FilesSelectorItem" />
+							<SelectorBarItem
+								x:Uid="SplitSelectorItem"
+								x:Name="SplitSelectorItem"
+								IsEnabled="{x:Bind ViewModel.IsRepository, Mode=OneWay}" />
 						</SelectorBar>
 
 						<!-- サブモジュール案内: 現在地のリポジトリが別リポジトリのサブモジュールであるとき、親リポジトリ名を添えてその従属を示す。印はパンくずのサブモジュール印と同じ「枠で囲んだ枝形」で揃え、詳細(親の所在と親リポジトリ内のパス)はツールチップで示す。 -->
@@ -2015,6 +2022,7 @@
 					x:Name="CommitLogView"
 					Grid.Row="1"
 					Margin="8,0,8,8"
+					SizeChanged="CommitLogView_SizeChanged"
 					Visibility="Collapsed">
 					<Grid.RowDefinitions>
 						<RowDefinition Height="Auto" />
@@ -2454,10 +2462,32 @@
 					</Grid>
 				</Grid>
 
+				<!-- コミットログとファイル一覧の境界。分割表示のときだけ現れ、ドラッグで上下の配分を変える。上下ともに星の重みを持つ行のため、つまみは両方の重みを増減する。両行の MinHeight が縮み下限を担う。区切り線の上へ透明の帯として重ね、掴み代はつまみが担うため区切り線は当たり判定から外す。 -->
+				<Border
+					x:Name="ClientSplitDivider"
+					Grid.Row="2"
+					Height="1"
+					Margin="8,0"
+					VerticalAlignment="Center"
+					Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+					IsHitTestVisible="False"
+					Visibility="Collapsed" />
+				<tkcontrols:GridSplitter
+					x:Name="ClientSplitter"
+					Grid.Row="2"
+					Height="11"
+					HorizontalAlignment="Stretch"
+					VerticalAlignment="Center"
+					Background="Transparent"
+					IsThumbVisible="False"
+					ResizeBehavior="PreviousAndNext"
+					ResizeDirection="Rows"
+					Visibility="Collapsed" />
+
 				<!-- ファイル一覧ビュー: 名前・更新日時・サイズの列見出しを上に置いた詳細表示。見出しをクリックすると並び替え、同じ見出しの再クリックで昇順・降順を切り替える。見出しとリスト項目は同一の列定義・列間隔・左右余白で列位置を揃える。表示切り替えはこのまとまり単位で行うため、見出しとリストが一緒に出入りする。 -->
 				<Grid
 					x:Name="FilesDetailView"
-					Grid.Row="1"
+					Grid.Row="3"
 					Margin="8,0,8,8"
 					Visibility="Collapsed">
 					<Grid.RowDefinitions>
@@ -3208,31 +3238,40 @@
 					</Canvas>
 				</Grid>
 
-				<!-- ステータスバー: 表示中のビューに応じて内容を出し分ける。ファイル表示では現在地フォルダーの項目数(と選択件数)を、コミットログ表示では現在地リポジトリの所在とコミット件数などの状態文を示す。両者は別のタブに属する情報のため、同時には出さず一方だけを見せる。客領域カードの最下行に置き、上辺の区切り線で内容域と分ける。 -->
+				<!-- ステータスバー: 表示中のビューに応じて内容を出し分ける。ファイル表示では現在地フォルダーの項目数(と選択件数)を、コミットログ表示では現在地リポジトリの所在とコミット件数などの状態文を示し、分割表示では両方が見えているため両方を並べる。客領域カードの最下行に置き、上辺の区切り線で内容域と分ける。 -->
 				<Border
-					Grid.Row="2"
+					Grid.Row="4"
 					Padding="12,4"
 					BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
 					BorderThickness="0,1,0,0">
+					<!-- 項目数を先に置き、その右へリポジトリ状態文を続ける。項目数の列は畳むと幅を持たないため、コミットログだけを見ているときは状態文が左端から始まる。長さの伸び縮みは状態文の列が引き受ける。 -->
 					<Grid>
-						<!-- ファイル表示のときの項目数。フォルダー数・ファイル数と、選択があればその件数を示す。 -->
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="*" />
+						</Grid.ColumnDefinitions>
+
+						<!-- ファイル一覧が見えているときの項目数。フォルダー数・ファイル数と、選択があればその件数を示す。 -->
 						<TextBlock
+							Grid.Column="0"
+							Margin="0,0,12,0"
 							VerticalAlignment="Center"
 							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
 							Style="{StaticResource CaptionTextBlockStyle}"
 							Text="{x:Bind ViewModel.FileStatusText, Mode=OneWay}"
 							TextTrimming="CharacterEllipsis"
-							Visibility="{x:Bind local:MainPage.VisibleWhenFiles(ViewModel.ActiveView), Mode=OneWay}" />
+							Visibility="{x:Bind local:MainPage.VisibleWhenFilesShown(ViewModel.ActiveView), Mode=OneWay}" />
 
-						<!-- コミットログ表示のときのリポジトリ状態文。所在が長いときは省略し、全文はツールチップで示す。 -->
+						<!-- コミットログが見えているときのリポジトリ状態文。所在が長いときは省略し、全文はツールチップで示す。 -->
 						<TextBlock
+							Grid.Column="1"
 							VerticalAlignment="Center"
 							Foreground="{ThemeResource TextFillColorSecondaryBrush}"
 							Style="{StaticResource CaptionTextBlockStyle}"
 							Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
 							TextTrimming="CharacterEllipsis"
 							ToolTipService.ToolTip="{x:Bind ViewModel.StatusText, Mode=OneWay}"
-							Visibility="{x:Bind local:MainPage.CollapsedWhenFiles(ViewModel.ActiveView), Mode=OneWay}" />
+							Visibility="{x:Bind local:MainPage.VisibleWhenLogShown(ViewModel.ActiveView), Mode=OneWay}" />
 					</Grid>
 				</Border>
 			</Grid>

@@ -234,7 +234,17 @@ public sealed partial class MainPage : Page
 	private const double SidebarMinWidth = 180;
 
 	/// <summary>
-	/// サイドバーと変更ファイル一覧ペインの幅を、ドラッグが落ち着いてから一度だけ保存するためのタイマー。ドラッグ中は列幅が毎フレーム変わるため、都度保存すると保存ファイルへ何度も書き込んでしまう。幅の変化があるたびに止めて張り直し、一定時間変化が無くなった時点で保存する。
+	/// 分割表示で、上下の合計に対してコミットログのペインが占める既定の割合。保存済みの配分が無いときに、分割表示へ切り替える際の初期の配分として用いる。
+	/// </summary>
+	private const double DefaultSplitLogRatio = 0.5;
+
+	/// <summary>
+	/// 分割表示での各ペインの縮み下限(DIP)。ドラッグでこれ以上は縮められない。単独で表示しているビューでは畳むほうの行の下限を 0 に戻すため、この値は分割表示のときにのみ効く。
+	/// </summary>
+	private const double SplitPaneMinHeight = 120;
+
+	/// <summary>
+	/// ペインの寸法(サイドバーと変更ファイル一覧ペインの幅、分割表示の配分)を、ドラッグが落ち着いてから一度だけ保存するためのタイマー。ドラッグ中は寸法が毎フレーム変わるため、都度保存すると保存ファイルへ何度も書き込んでしまう。寸法の変化があるたびに止めて張り直し、一定時間変化が無くなった時点で保存する。
 	/// </summary>
 	private DispatcherQueueTimer? persistTimer;
 
@@ -247,6 +257,11 @@ public sealed partial class MainPage : Page
 	/// 直近で保存した変更ファイル一覧ペインの幅(DIP)。同じ幅の保存を繰り返さないための控え。まだ保存していないことを表す番兵として負値で始める。
 	/// </summary>
 	private double lastSavedChangesWidth = -1;
+
+	/// <summary>
+	/// 直近で保存した、分割表示でコミットログのペインが占める割合。同じ配分の保存を繰り返さないための控え。まだ保存していないことを表す番兵として負値で始める。
+	/// </summary>
+	private double lastSavedSplitRatio = -1;
 
 	/// <summary>
 	/// ファイル一覧の矩形選択で、空欄を左ボタンで押してからしきい値を超える移動を待っている状態かどうか。しきい値を超えたら矩形選択(<see cref="marqueeActive"/>)へ移り、超えないまま離されたらただのクリックとして選択の解除に充てる。
@@ -822,26 +837,26 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// ファイル一覧ビューを表示しているときに要素を表示するための可視性を返す。ステータスバーで、ファイル表示のときだけ項目数を出す表示切替に用いる。
+	/// ファイル一覧が見えているときに要素を表示するための可視性を返す。分割表示ではコミットログと並んでファイル一覧も見えているため、これも対象に含める。ステータスバーで、ファイル一覧が見えているときだけ項目数を出す表示切替に用いる。
 	/// </summary>
 	/// <param name="view">現在表示しているビュー。</param>
-	/// <returns>ファイル一覧ビューなら <see cref="Visibility.Visible"/>、そうでなければ <see cref="Visibility.Collapsed"/>。</returns>
-	public static Visibility VisibleWhenFiles(ClientView view)
+	/// <returns>ファイル一覧が見えているなら <see cref="Visibility.Visible"/>、そうでなければ <see cref="Visibility.Collapsed"/>。</returns>
+	public static Visibility VisibleWhenFilesShown(ClientView view)
 	{
-		return view == ClientView.Files ? Visibility.Visible : Visibility.Collapsed;
+		return view != ClientView.Log ? Visibility.Visible : Visibility.Collapsed;
 	}
 
 
 
 
 	/// <summary>
-	/// ファイル一覧ビューを表示しているときに要素を隠すための可視性を返す。ステータスバーで、コミットログ表示のときだけリポジトリの状態文を出す表示切替に用いる。
+	/// コミットログが見えているときに要素を表示するための可視性を返す。分割表示ではファイル一覧と並んでコミットログも見えているため、これも対象に含める。ステータスバーで、コミットログが見えているときだけリポジトリの状態文を出す表示切替に用いる。
 	/// </summary>
 	/// <param name="view">現在表示しているビュー。</param>
-	/// <returns>ファイル一覧ビューなら <see cref="Visibility.Collapsed"/>、そうでなければ <see cref="Visibility.Visible"/>。</returns>
-	public static Visibility CollapsedWhenFiles(ClientView view)
+	/// <returns>コミットログが見えているなら <see cref="Visibility.Visible"/>、そうでなければ <see cref="Visibility.Collapsed"/>。</returns>
+	public static Visibility VisibleWhenLogShown(ClientView view)
 	{
-		return view == ClientView.Files ? Visibility.Collapsed : Visibility.Visible;
+		return view != ClientView.Files ? Visibility.Visible : Visibility.Collapsed;
 	}
 
 
@@ -874,20 +889,30 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// クライアント領域に表示するビューを、指定のビューへ合わせる。コミットログとファイル一覧の表示を切り替え、コミットログ用のツールバーボタンとタブの選択状態も追随させる。
+	/// クライアント領域に表示するビューを、指定のビューへ合わせる。コミットログとファイル一覧の表示を切り替え、分割表示では両方を上下に並べて境界を出す。コミットログ用のツールバーボタンとタブの選択状態も追随させる。
 	/// </summary>
 	/// <param name="view">表示するビュー。</param>
 	private void ApplyActiveView(ClientView view)
 	{
-		var showFiles = view == ClientView.Files;
-		CommitLogView.Visibility = showFiles ? Visibility.Collapsed : Visibility.Visible;
-		FilesDetailView.Visibility = showFiles ? Visibility.Visible : Visibility.Collapsed;
+		var showLog = view != ClientView.Files;
+		var showFiles = view != ClientView.Log;
+		var split = view == ClientView.Split;
 
-		// 参照ピッカーと関連リポジトリピッカーは、コミットログを見ているときだけツールバーに出す。
-		RefPickerButton.Visibility = showFiles ? Visibility.Collapsed : Visibility.Visible;
-		RelatedPickerButton.Visibility = showFiles ? Visibility.Collapsed : Visibility.Visible;
+		CommitLogView.Visibility = ToVisibility(showLog);
+		FilesDetailView.Visibility = ToVisibility(showFiles);
+		ClientSplitDivider.Visibility = ToVisibility(split);
+		ClientSplitter.Visibility = ToVisibility(split);
 
-		if (!showFiles)
+		// 分割表示ではコミットログの下に境界が来るため、下の余白は境界の行に任せて重ねない。単独で表示しているときは、この余白がステータスバーとの間合いを作る。
+		CommitLogView.Margin = new Thickness(8, 0, 8, split ? 0 : 8);
+
+		ApplySplitRows(view);
+
+		// 参照ピッカーと関連リポジトリピッカーは、コミットログが見えているときだけツールバーに出す。
+		RefPickerButton.Visibility = ToVisibility(showLog);
+		RelatedPickerButton.Visibility = ToVisibility(showLog);
+
+		if (showLog)
 		{
 			// 畳まれている間に IsEnabled が変わったコントロールは、テンプレート未適用で視覚状態を遷移できず、表示されたときに有効時の見た目のまま現れることがある(非リポジトリのフォルダーで起動して初めてコミットログへ切り替えたときが該当)。表示へ切り替えた直後にレイアウトを確定させてテンプレートを適用し、視覚状態を IsEnabled の現在値に合わせて立て直す。
 			RefPickerButton.UpdateLayout();
@@ -897,8 +922,48 @@ public sealed partial class MainPage : Page
 
 		// タブの選択をビューへ合わせる。この書き換えが SelectionChanged を呼び戻して二重処理にならないよう抑止する。
 		suppressSelectorSync = true;
-		ViewSelectorBar.SelectedItem = showFiles ? FilesSelectorItem : LogSelectorItem;
+		ViewSelectorBar.SelectedItem = view switch
+		{
+			ClientView.Files => FilesSelectorItem,
+			ClientView.Split => SplitSelectorItem,
+			_ => LogSelectorItem,
+		};
 		suppressSelectorSync = false;
+	}
+
+
+
+
+	/// <summary>
+	/// コミットログとファイル一覧の行の高さを、指定のビューへ合わせる。単独で表示するビューでは、見せるほうの行に全高を与え、畳むほうの行は高さも縮み下限も 0 にして場所を取らせない。分割表示では両方に星の重みを配り、保存済みの配分(無ければ既定の配分)で分け合わせたうえで、それぞれに縮み下限を課す。星の重みで持つため、ウィンドウの高さが変わっても配分は保たれる。
+	/// </summary>
+	/// <param name="view">表示するビュー。</param>
+	private void ApplySplitRows(ClientView view)
+	{
+		switch (view)
+		{
+			case ClientView.Log:
+				LogRow.MinHeight = 0;
+				FilesRow.MinHeight = 0;
+				LogRow.Height = new GridLength(1, GridUnitType.Star);
+				FilesRow.Height = new GridLength(0, GridUnitType.Pixel);
+				break;
+
+			case ClientView.Files:
+				LogRow.MinHeight = 0;
+				FilesRow.MinHeight = 0;
+				LogRow.Height = new GridLength(0, GridUnitType.Pixel);
+				FilesRow.Height = new GridLength(1, GridUnitType.Star);
+				break;
+
+			default:
+				var ratio = ViewModel.SplitLogRatio is double saved && saved > 0 && saved < 1 ? saved : DefaultSplitLogRatio;
+				LogRow.MinHeight = SplitPaneMinHeight;
+				FilesRow.MinHeight = SplitPaneMinHeight;
+				LogRow.Height = new GridLength(ratio, GridUnitType.Star);
+				FilesRow.Height = new GridLength(1 - ratio, GridUnitType.Star);
+				break;
+		}
 	}
 
 
@@ -1016,7 +1081,7 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		var view = sender.SelectedItem == FilesSelectorItem ? ClientView.Files : ClientView.Log;
+		var view = sender.SelectedItem == FilesSelectorItem ? ClientView.Files : sender.SelectedItem == SplitSelectorItem ? ClientView.Split : ClientView.Log;
 		ViewModel.SetActiveView(view);
 	}
 
@@ -1757,11 +1822,11 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// Ctrl+F が押されたとき、ファイル名検索ボックスへフォーカスを移す。ファイル一覧を見ているときにだけ働く。コミットログを見ているときは検索ボックスが畳まれてフォーカスを受けられないため、何もせずキー入力もそのまま通す。フォーカスのあとは既存の検索語を全選択し、続けて打ち直せるようにする。
+	/// Ctrl+F が押されたとき、ファイル名検索ボックスへフォーカスを移す。ファイル一覧が見えているときにだけ働く。コミットログだけを見ているときは検索ボックスが畳まれてフォーカスを受けられないため、何もせずキー入力もそのまま通す。フォーカスのあとは既存の検索語を全選択し、続けて打ち直せるようにする。
 	/// </summary>
 	private void FileSearchAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
-		if (ViewModel.ActiveView != ClientView.Files)
+		if (ViewModel.ActiveView == ClientView.Log)
 		{
 			return;
 		}
@@ -2582,7 +2647,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// サイドバーと変更ファイル一覧ペインの幅を、保存済みの値で復元する。サイドバー列は保存幅があれば絶対幅で開き、無ければ XAML 既定の幅のままにする。変更ファイル一覧の列は表示状態に応じて幅を出し入れするため、その適用は <see cref="ApplyChangesPanelWidth"/> に委ねる。あわせて、起動直後のレイアウトで走る幅変化が復元値をそのまま保存し直すのを避けるため、直近保存値の控えを復元値で初期化しておく。
+	/// サイドバーと変更ファイル一覧ペインの幅を、保存済みの値で復元する。サイドバー列は保存幅があれば絶対幅で開き、無ければ XAML 既定の幅のままにする。変更ファイル一覧の列は表示状態に応じて幅を出し入れするため、その適用は <see cref="ApplyChangesPanelWidth"/> に委ねる。分割表示の配分は、そのビューへ切り替える <see cref="ApplySplitRows"/> が保存済みの値で復元する。あわせて、起動直後のレイアウトで走る寸法変化が復元値をそのまま保存し直すのを避けるため、直近保存値の控えを復元値で初期化しておく。
 	/// </summary>
 	private void RestorePaneWidths()
 	{
@@ -2595,6 +2660,7 @@ public sealed partial class MainPage : Page
 
 		lastSavedSidebarWidth = ViewModel.SidebarWidth ?? -1;
 		lastSavedChangesWidth = ViewModel.ChangesPanelWidth ?? -1;
+		lastSavedSplitRatio = ViewModel.SplitLogRatio ?? -1;
 	}
 
 
@@ -2644,7 +2710,18 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// ペイン幅の保存を予約する。ドラッグ中の連続した幅の変化を 1 回の保存にまとめるため、幅が変わるたびにタイマーを止めて張り直し、一定時間変化が無くなった時点で <see cref="PersistPaneWidths"/> を呼ぶ。
+	/// コミットログのペインの高さが変わったときに、分割表示の配分の保存を予約する。ウィンドウの高さの変化でも高さは変わるが、そのときは上下が同じ割合で伸び縮みして配分は変わらないため、保存側が同値と見て書き出さない。
+	/// </summary>
+	private void CommitLogView_SizeChanged(object sender, SizeChangedEventArgs e)
+	{
+		SchedulePersistWidths();
+	}
+
+
+
+
+	/// <summary>
+	/// ペインの寸法の保存を予約する。ドラッグ中の連続した寸法の変化を 1 回の保存にまとめるため、寸法が変わるたびにタイマーを止めて張り直し、一定時間変化が無くなった時点で <see cref="PersistPaneWidths"/> を呼ぶ。
 	/// </summary>
 	private void SchedulePersistWidths()
 	{
@@ -2664,7 +2741,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// サイドバーと変更ファイル一覧ペインの現在の幅を保存する。前回保存した幅から実質的に変わっているときだけ書き出し、同じ幅の保存を繰り返さない。変更ファイル一覧ペインは畳んでいるときは幅が定まらないため、表示中のときだけ保存する。
+	/// サイドバーと変更ファイル一覧ペインの現在の幅、および分割表示の現在の配分を保存する。前回保存した値から実質的に変わっているときだけ書き出し、同じ値の保存を繰り返さない。変更ファイル一覧ペインは畳んでいるとき、分割表示の配分は分割表示以外のときは値が定まらないため、それぞれ表示中のときだけ保存する。
 	/// </summary>
 	private void PersistPaneWidths()
 	{
@@ -2682,6 +2759,21 @@ public sealed partial class MainPage : Page
 			{
 				lastSavedChangesWidth = changes;
 				ViewModel.SaveChangesPanelWidth(changes);
+			}
+		}
+
+		if (ViewModel.ActiveView == ClientView.Split)
+		{
+			// 配分は上下の実寸から割り出す。行の星の重みはつまみのドラッグで書き換わるため、重みそのものではなく描かれた高さを出所にする。
+			var total = LogRow.ActualHeight + FilesRow.ActualHeight;
+			if (total > 0)
+			{
+				var ratio = LogRow.ActualHeight / total;
+				if (Math.Abs(ratio - lastSavedSplitRatio) > 0.002)
+				{
+					lastSavedSplitRatio = ratio;
+					ViewModel.SaveSplitLogRatio(ratio);
+				}
 			}
 		}
 	}
@@ -3451,13 +3543,17 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// 参照の指すコミットをコミットログで選び直し、行が見えるところまでスクロールする。ピッカーを畳み、ファイル一覧を見ていたときはコミットログへ切り替える。指すコミットが読み込み済みの範囲より古いときは、ViewModel がそこまで読み足してから引き当てる。見つけられないときは理由が状態文に示されるため、ここでは何もしない。
+	/// 参照の指すコミットをコミットログで選び直し、行が見えるところまでスクロールする。ピッカーを畳み、ファイル一覧だけを見ていたときはコミットログへ切り替える。分割表示ではコミットログが既に見えているため、そのまま分割表示を保つ。指すコミットが読み込み済みの範囲より古いときは、ViewModel がそこまで読み足してから引き当てる。見つけられないときは理由が状態文に示されるため、ここでは何もしない。
 	/// </summary>
 	/// <param name="item">跳ぶ先の参照。</param>
 	private async Task JumpToRefAsync(RepoRefItem item)
 	{
 		RefPickerFlyout.Hide();
-		ViewModel.SetActiveView(ClientView.Log);
+
+		if (ViewModel.ActiveView == ClientView.Files)
+		{
+			ViewModel.SetActiveView(ClientView.Log);
+		}
 
 		if (await ViewModel.JumpToCommitAsync(item.TargetSha) is not CommitInfo commit)
 		{

@@ -63,6 +63,9 @@
 	<data name="SettingsTitle" xml:space="preserve">
 		<value>Settings</value>
 	</data>
+	<data name="AppMenuAbout.Text" xml:space="preserve">
+		<value>About Gitplorer</value>
+	</data>
 	<data name="AppMenuExit.Text" xml:space="preserve">
 		<value>Exit app</value>
 	</data>
@@ -107,6 +110,12 @@
 	<!-- Settings page: about -->
 	<data name="SettingsAboutHeader.Text" xml:space="preserve">
 		<value>About</value>
+	</data>
+	<data name="SettingsRepositoryCard.Header" xml:space="preserve">
+		<value>Repository</value>
+	</data>
+	<data name="SettingsRepositoryCard.Description" xml:space="preserve">
+		<value>Source code and the latest downloads.</value>
 	</data>
 
 	<!-- Restart confirmation for a display language change -->
@@ -256,6 +265,9 @@
 	</data>
 	<data name="FilesSelectorItem.Text" xml:space="preserve">
 		<value>Files</value>
+	</data>
+	<data name="SplitSelectorItem.Text" xml:space="preserve">
+		<value>Split</value>
 	</data>
 	<data name="RefPickerButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
 		<value>Branches and tags</value>

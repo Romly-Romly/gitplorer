@@ -194,18 +194,35 @@ public sealed partial class MainWindow : Window
 
 
 	/// <summary>
-	/// 本体の上へ設定画面を重ねて表示する。タイトルバーの見出しを「設定」へ差し替え、左に戻るボタンを出す。設定面は透明でウィンドウの Mica を透かすため、本体(RootHost)は畳んで背後に出ないようにする。ツールバーの歯車ボタンと Ctrl+, から呼ばれる。
+	/// 本体の上へ設定画面を全般の分類で重ねて表示する。ツールバーの歯車ボタンと Ctrl+, から呼ばれる。
 	/// </summary>
 	public void OpenSettings()
 	{
-		// 既に設定を表示中なら何もしない。土台から設定への一回ぶんだけ進め、戻り先を一段に保つ。
+		OpenSettings(SettingsView.GeneralPage);
+	}
+
+
+
+
+	/// <summary>
+	/// 本体の上へ設定画面を重ねて表示し、指定した分類を開く。タイトルバーの見出しを「設定」へ差し替え、左に戻るボタンを出す。設定面は透明でウィンドウの Mica を透かすため、本体(RootHost)は畳んで背後に出ないようにする。
+	/// </summary>
+	/// <param name="pageTag">開く分類の識別子。<see cref="SettingsView.GeneralPage"/> または <see cref="SettingsView.AboutPage"/>。</param>
+	public void OpenSettings(string pageTag)
+	{
+		// 既に設定を表示中なら開き直さず、分類の切り替えだけを行う。土台から設定への一回ぶんだけ進め、戻り先を一段に保つ。
 		if (SettingsFrame.CanGoBack)
 		{
+			if ((SettingsFrame.Content as SettingsHostPage)?.Content is SettingsView current)
+			{
+				current.SelectPage(pageTag);
+			}
+
 			return;
 		}
 
 		// XAML 要素はナビゲーションの引数で WinRT 境界を越えられないため、引数では渡さずナビゲート後に宿主ページへ差し込む。設定 UI は閉じる際に破棄されるため、開くたびに作る。
-		var settings = new SettingsView(appearance);
+		var settings = new SettingsView(appearance, pageTag);
 
 		SettingsFrame.IsHitTestVisible = true;
 		SettingsFrame.Navigate(typeof(SettingsHostPage), null, new EntranceNavigationTransitionInfo());
@@ -262,6 +279,17 @@ public sealed partial class MainWindow : Window
 	private void OnTitleBarPaneToggleRequested(TitleBar sender, object args)
 	{
 		Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.ShowAttachedFlyout(AppTitleBar);
+	}
+
+
+
+
+	/// <summary>
+	/// アプリメニューの「このアプリについて」。設定画面をこのアプリについての分類で開く。
+	/// </summary>
+	private void OnAppMenuAboutClick(object sender, RoutedEventArgs e)
+	{
+		OpenSettings(SettingsView.AboutPage);
 	}
 
 

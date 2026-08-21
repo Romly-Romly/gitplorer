@@ -2,6 +2,18 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.6.0 — 2026/08/21
+
+### Added
+
+- Added a "Split" tab that shows the commit log and the file list stacked one above the other. It cannot be selected for folders that are not git repositories.
+- Added "About this app" to the title bar hamburger menu. It is a shortcut to About this app on the settings screen.
+- Added a link to GitHub to "About this app".
+
+### Changed
+
+- Removed the ability to collapse and expand the sidebar on the settings screen.
+
 ## 0.5.0 — 2026/08/17
 
 ### Added

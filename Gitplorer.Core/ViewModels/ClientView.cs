@@ -16,5 +16,10 @@ public enum ClientView
 	/// <summary>
 	/// 現在地フォルダー直下のファイル一覧。
 	/// </summary>
-	Files
+	Files,
+
+	/// <summary>
+	/// コミットログとファイル一覧を上下に並べた分割表示。
+	/// </summary>
+	Split
 }

@@ -144,9 +144,9 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	public string UpstreamTooltip => Upstream is UpstreamStatus upstream ? CoreLoc.Format("UpstreamTooltip", upstream.UpstreamName, upstream.Ahead, upstream.Behind) : string.Empty;
 
 	/// <summary>
-	/// 上流の取り込みボタンを表示するかどうか。コミットログを見ていて、かつ上流が現在のブランチより進んでいるときだけ出す。
+	/// 上流の取り込みボタンを表示するかどうか。コミットログが見えていて、かつ上流が現在のブランチより進んでいるときだけ出す。
 	/// </summary>
-	public bool ShowMergeUpstream => ActiveView == ClientView.Log && Upstream is { Behind: > 0 };
+	public bool ShowMergeUpstream => ActiveView != ClientView.Files && Upstream is { Behind: > 0 };
 
 	/// <summary>
 	/// 上流の取り込みボタンのツールチップ。取り込む上流の名前と遅れの数を示す。ボタンを出していないときは空。
@@ -481,6 +481,11 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	/// 前回保存したコミットログの変更ファイル一覧ペインの幅(DIP)。変更ファイル一覧を開くたびにビュー側がこの値でその列の幅を復元する。保存がまだ無ければ null で、その場合はビュー側の既定幅で開く。ドラッグでの変更は <see cref="SaveChangesPanelWidth"/> を通じて永続化する。
 	/// </summary>
 	public double? ChangesPanelWidth { get; private set; }
+
+	/// <summary>
+	/// 前回保存した、分割表示で上下の合計に対してコミットログのペインが占める割合(0〜1)。分割表示へ切り替えるたびにビュー側がこの値で上下の配分を復元する。保存がまだ無ければ null で、その場合はビュー側の既定の配分で開く。ドラッグでの変更は <see cref="SaveSplitLogRatio"/> を通じて永続化する。
+	/// </summary>
+	public double? SplitLogRatio { get; private set; }
 
 	/// <summary>
 	/// ファイル一覧の表示モード。切り替えは <see cref="SetFilesViewMode"/> を通じて行い、フォルダーごとの記憶と既定のモードへ書き込んで永続化する。フォルダーを開くとその都度、開いたフォルダーの記憶(無ければ既定)で上書きされる。
@@ -835,7 +840,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 
 	/// <summary>
-	/// このウィンドウが引き継いだセッション状態から、サイドバーの表示ペイン・表示状態とサイドバー・変更ファイル一覧ペインの幅を <see cref="ActiveSidebarPane"/>・<see cref="IsSidebarVisible"/>・<see cref="SidebarWidth"/>・<see cref="ChangesPanelWidth"/> に反映する。引き継ぐものが無ければ表示ペインは既定のフォルダーツリーのまま表示状態で開き、幅は null にしてビュー側の既定幅で開かせる。あわせて、ウィンドウに依らないアプリ全体の設定をストアから読み込む。
+	/// このウィンドウが引き継いだセッション状態から、サイドバーの表示ペイン・表示状態、サイドバー・変更ファイル一覧ペインの幅、分割表示の配分を <see cref="ActiveSidebarPane"/>・<see cref="IsSidebarVisible"/>・<see cref="SidebarWidth"/>・<see cref="ChangesPanelWidth"/>・<see cref="SplitLogRatio"/> に反映する。引き継ぐものが無ければ表示ペインは既定のフォルダーツリーのまま表示状態で開き、幅と配分は null にしてビュー側の既定で開かせる。あわせて、ウィンドウに依らないアプリ全体の設定をストアから読み込む。
 	/// </summary>
 	private void LoadSessionPreferences()
 	{
@@ -852,6 +857,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 		SidebarWidth = windowSession.InitialState?.SidebarWidth;
 		ChangesPanelWidth = windowSession.InitialState?.ChangesPanelWidth;
+		SplitLogRatio = windowSession.InitialState?.SplitLogRatio;
 
 		// 隠しファイルの表示設定は、最初のフォルダーを読み込むより前にフィルターへ反映しておく。以降の一覧・ツリーの列挙がこの設定に従う。ここでは列挙し直しは不要で、起動時のフォルダー復帰がこの設定で読み込む。
 		if (sessionStore.LoadShowHiddenFiles() is bool showHidden)
@@ -4828,6 +4834,19 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 
 	/// <summary>
+	/// 分割表示でコミットログのペインが占める割合をセッションの記憶として保存し、次に分割表示へ切り替えたとき(再起動をまたいでも)同じ配分を復元できるようにする。ドラッグで上下の配分が変わったときにビュー側が呼ぶ。幅ではなく割合で持つため、ウィンドウの高さが変わっても配分を保てる。
+	/// </summary>
+	/// <param name="ratio">保存する、上下の合計に対するコミットログのペインの割合(0〜1)。</param>
+	public void SaveSplitLogRatio(double ratio)
+	{
+		SplitLogRatio = ratio;
+		sessionStore.SaveWindowSplitLogRatio(windowSession.WindowId, ratio);
+	}
+
+
+
+
+	/// <summary>
 	/// このウィンドウの現在のセッション状態(現在地とサイドバーまわりの設え)を写しとして組み立てる。新しいウィンドウを開くとき、開き元の設えを引き継がせるために使う。写しは未採番のままで、開かれた側のウィンドウが記録へ加えるときに採番される。
 	/// </summary>
 	/// <returns>現在のセッション状態の写し。</returns>
@@ -4840,6 +4859,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 			SidebarVisible = IsSidebarVisible,
 			SidebarWidth = SidebarWidth,
 			ChangesPanelWidth = ChangesPanelWidth,
+			SplitLogRatio = SplitLogRatio,
 		};
 	}
 

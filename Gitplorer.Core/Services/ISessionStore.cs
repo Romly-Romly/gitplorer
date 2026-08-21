@@ -70,6 +70,13 @@ public interface ISessionStore
 	void SaveWindowChangesPanelWidth(int windowId, double width);
 
 	/// <summary>
+	/// 指定したウィンドウの、分割表示でコミットログのペインが占める割合を保存する。
+	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
+	/// <param name="ratio">保存する、上下の合計に対するコミットログのペインの割合(0〜1)。</param>
+	void SaveWindowSplitLogRatio(int windowId, double ratio);
+
+	/// <summary>
 	/// 前回保存した、隠しファイル・隠しフォルダーを表示するかどうかの設定を読み込む。保存がまだ無い場合や読み込みに失敗した場合は null を返す。
 	/// </summary>
 	/// <returns>隠しファイルを表示するなら true、隠すなら false。無ければ null。</returns>

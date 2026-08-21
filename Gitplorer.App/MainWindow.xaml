@@ -29,6 +29,8 @@
 			<!-- アプリメニュー。左端のハンバーガーボタン(パントグルボタン)から開く。タイトルバーの標準ボタンを流用することで、見た目・当たり判定・テーマ追従を独自に作り込まずに済ませている。メニューはタイトルバーの下端左寄せで出し、ボタンの真下に現れるようにする。 -->
 			<FlyoutBase.AttachedFlyout>
 				<MenuFlyout Placement="BottomEdgeAlignedLeft">
+					<MenuFlyoutItem x:Uid="AppMenuAbout" Click="OnAppMenuAboutClick" />
+					<MenuFlyoutSeparator />
 					<MenuFlyoutItem x:Uid="AppMenuExit" Click="OnAppMenuExitClick" />
 				</MenuFlyout>
 			</FlyoutBase.AttachedFlyout>

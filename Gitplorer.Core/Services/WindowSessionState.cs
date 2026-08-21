@@ -39,4 +39,9 @@ public sealed class WindowSessionState
 	/// コミットログの変更ファイル一覧ペインの幅(DIP)。保存がまだ無ければ null。
 	/// </summary>
 	public double? ChangesPanelWidth { get; set; }
+
+	/// <summary>
+	/// 分割表示で、上下の合計に対してコミットログのペインが占める割合(0〜1)。保存がまだ無ければ null。
+	/// </summary>
+	public double? SplitLogRatio { get; set; }
 }

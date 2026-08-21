@@ -153,6 +153,19 @@ public sealed partial class SessionStore : ISessionStore
 
 
 	/// <summary>
+	/// 指定したウィンドウの、分割表示でコミットログのペインが占める割合を JSON ファイルへ書き出す。
+	/// </summary>
+	/// <param name="windowId">保存先のウィンドウの番号。</param>
+	/// <param name="ratio">保存する、上下の合計に対するコミットログのペインの割合(0〜1)。</param>
+	public void SaveWindowSplitLogRatio(int windowId, double ratio)
+	{
+		UpdateWindow(windowId, window => window.SplitLogRatio = ratio);
+	}
+
+
+
+
+	/// <summary>
 	/// 指定した番号のウィンドウのスロットへ変更を適用し、JSON ファイルへ書き戻す。他の項目を消さないよう、現在の状態を読み込んで該当スロットだけを書き換える。スロットが見付からなければその番号で作る。ファイルの記録と開いているウィンドウの食い違いで保存が空振りしないようにするため。
 	/// </summary>
 	/// <param name="windowId">書き換えるウィンドウの番号。</param>

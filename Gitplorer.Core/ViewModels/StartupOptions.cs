@@ -34,7 +34,7 @@ public sealed class StartupOptions
 
 
 	/// <summary>
-	/// コマンドライン引数を読み解いて起動時の指示を組み立てる。書式は「[フォルダーパス] [--view log|files] [--sidebar show|hide]」で、各オプションは「--view log」の分離形と「--view=log」の連結形の両方を受け付ける。未知のオプション・2 つ目以降のパス・解釈できない値は黙って無視し、引数がどう壊れていても起動自体は通常どおり続けられるようにする。
+	/// コマンドライン引数を読み解いて起動時の指示を組み立てる。書式は「[フォルダーパス] [--view log|files|split] [--sidebar show|hide]」で、各オプションは「--view log」の分離形と「--view=log」の連結形の両方を受け付ける。未知のオプション・2 つ目以降のパス・解釈できない値は黙って無視し、引数がどう壊れていても起動自体は通常どおり続けられるようにする。
 	/// </summary>
 	/// <param name="args">実行ファイル自身のパスを除いたコマンドライン引数。</param>
 	/// <returns>読み取った起動時の指示。</returns>
@@ -112,6 +112,11 @@ public sealed class StartupOptions
 		if (value.Equals("files", StringComparison.OrdinalIgnoreCase))
 		{
 			return ClientView.Files;
+		}
+
+		if (value.Equals("split", StringComparison.OrdinalIgnoreCase))
+		{
+			return ClientView.Split;
 		}
 
 		return null;
