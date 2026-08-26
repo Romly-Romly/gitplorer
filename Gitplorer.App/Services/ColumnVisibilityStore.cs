@@ -32,6 +32,11 @@ public sealed class ColumnVisibility
 	public bool FilesSize { get; set; } = true;
 
 	/// <summary>
+	/// ファイル一覧に種類の列を表示するかどうか。
+	/// </summary>
+	public bool FilesType { get; set; }
+
+	/// <summary>
 	/// コミットログに SHA の列を表示するかどうか。
 	/// </summary>
 	public bool CommitSha { get; set; } = true;
@@ -72,7 +77,7 @@ public sealed class ColumnVisibilityStore
 
 
 	/// <summary>
-	/// 保存済みの列の表示・非表示の記憶を JSON ファイルから読み込む。ファイルが無い場合や読み書き・解析に失敗した場合は、既定の表示(更新日時・サイズ・SHA とごみ箱の全列を表示、作成日時・アクセス日時を非表示)を返す。
+	/// 保存済みの列の表示・非表示の記憶を JSON ファイルから読み込む。ファイルが無い場合や読み書き・解析に失敗した場合は、既定の表示(更新日時・サイズ・SHA とごみ箱の全列を表示、作成日時・アクセス日時・種類を非表示)を返す。
 	/// </summary>
 	/// <returns>列の表示・非表示の記憶。</returns>
 	public ColumnVisibility Load()

@@ -33,4 +33,13 @@ public interface IClipboardService
 	/// <param name="paths">複製する項目のフルパスの一覧。すべて同じフォルダーにあることを前提とする。</param>
 	/// <returns>複製できたら true。複製する項目が無い、シェルの確認を利用者が取り消した、または失敗した場合は false。</returns>
 	bool Duplicate(IReadOnlyList<string> paths);
+
+	/// <summary>
+	/// 指定した項目を宛先フォルダーへ移動または複製する。ドラッグアンドドロップの受け入れなど、クリップボードを介さない受け渡しに用いる。クリップボードは用いず、その内容も変えない。進捗の表示と、名前が衝突したときの確認は OS が受け持つ。
+	/// </summary>
+	/// <param name="paths">移動・複製する項目のフルパスの一覧。</param>
+	/// <param name="destinationFolder">宛先フォルダーのフルパス。</param>
+	/// <param name="move">true なら移動、false なら複製。</param>
+	/// <returns>操作できたら true。操作する項目が無い、シェルの確認を利用者が取り消した、または失敗した場合は false。</returns>
+	bool TransferInto(IReadOnlyList<string> paths, string destinationFolder, bool move);
 }

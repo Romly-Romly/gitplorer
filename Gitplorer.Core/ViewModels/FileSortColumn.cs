@@ -34,6 +34,11 @@ public enum FileSortColumn
 	Size,
 
 	/// <summary>
+	/// 種類。
+	/// </summary>
+	Type,
+
+	/// <summary>
 	/// 元の場所。ごみ箱でのみ掲げる。
 	/// </summary>
 	OriginalLocation,

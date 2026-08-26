@@ -276,6 +276,16 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	public partial bool CommitIdentityMissing { get; set; }
 
 	/// <summary>
+	/// タグダイアログに示す、注釈付きタグへタグの作者として刻まれる見込みの身元の表示文字列。注釈付きタグの署名もコミットと同じ git config の user.name / user.email から作られるため、コミットに使われる身元をそのまま用いる。リポジトリ外や未設定のときは空。軽量タグは署名を持たないため、この表示は注釈付きタグを作るときにだけ意味を持つ。
+	/// </summary>
+	public string TagIdentityText => commitIdentity is null ? string.Empty : CoreLoc.Format("TagIdentityTagger", commitIdentity.Display);
+
+	/// <summary>
+	/// タグダイアログに示す、user.name / user.email が未設定で注釈付きタグの署名を作れない旨の文。設定済みのときやリポジトリ外では空。タグを付けてから失敗で気付くのではなく、ダイアログを開いた時点で設定漏れへ気付けるようにするために用いる。
+	/// </summary>
+	public string TagIdentityMissingText => IsRepository && commitIdentity is null ? CoreLoc.Get("TagIdentityMissing") : string.Empty;
+
+	/// <summary>
 	/// サイドバーのお気に入りペインに表示するフォルダーの一覧。追加・削除のたびに永続化する。
 	/// </summary>
 	public ObservableCollection<FavoriteItem> Favorites { get; } = new();
@@ -1316,7 +1326,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 
 	/// <summary>
-	/// ファイル一覧の項目を新しい名前へ改名する。名前が空、または現在と同じ場合は改名を試みず、成功と同じく null を返す。改名できたときは表示名とフルパスを更新し、並び順の中の正しい位置へ置き直す。改名に失敗したときは、その理由を示す文を返して呼び出し側に利用者へ報せさせる。いずれの場合も編集中の状態は解除する。
+	/// ファイル一覧の項目を新しい名前へ改名する。名前が空、または現在と同じ場合は改名を試みず、成功と同じく null を返す。改名できたときは表示名・フルパス・種類を更新し、並び順の中の正しい位置へ置き直す。改名に失敗したときは、その理由を示す文を返して呼び出し側に利用者へ報せさせる。いずれの場合も編集中の状態は解除する。
 	/// </summary>
 	/// <param name="entry">改名対象の項目。</param>
 	/// <param name="newName">入力された新しい名前。</param>
@@ -1340,6 +1350,9 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		var oldPath = entry.FullPath;
 		entry.Name = result.Entry.Name;
 		entry.FullPath = result.Entry.FullPath;
+
+		// 改名で拡張子が変わると種類も変わるため、改名後の項目から写し取る。
+		entry.TypeText = result.Entry.TypeText;
 
 		// 改名で名前が変わったため、並び順の中の位置も変わりうる。一旦外して正しい位置へ入れ直す。
 		Entries.Remove(entry);
@@ -1677,6 +1690,25 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 
 	/// <summary>
+	/// ドラッグアンドドロップで持ち込まれた項目を、指定のフォルダーへ移動または複製する。進捗の表示と衝突時の確認はシェルが受け持つ。操作のあとは現在地を読み直して結果を一覧へ映す。移動で現在地から出た項目は一覧から外れ、名前の衝突を避けて別名が付くこともあり、増減する項目の最終的な姿はここでは定まらないため、読み直しに一覧の更新を委ねる。
+	/// </summary>
+	/// <param name="paths">移動・複製する項目のフルパスの一覧。</param>
+	/// <param name="destinationFolder">宛先フォルダーのフルパス。</param>
+	/// <param name="move">true なら移動、false なら複製。</param>
+	public async Task DropIntoFolderAsync(IReadOnlyList<string> paths, string destinationFolder, bool move)
+	{
+		if (!clipboard.TransferInto(paths, destinationFolder, move))
+		{
+			return;
+		}
+
+		await RefreshAsync();
+	}
+
+
+
+
+	/// <summary>
 	/// 指定した項目を、それが今あるフォルダーの中へ複製する。宛先にコピー元と同名の項目が既にあるため、複製された項目には「 - コピー」などの別名が付く。複製したあとは現在地を読み直して結果を一覧へ映す。付く名前はここでは定まらないため、読み直しに一覧の更新を委ねる。
 	/// </summary>
 	/// <param name="entries">複製する項目。</param>
@@ -1809,7 +1841,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 
 	/// <summary>
-	/// 指定の列が、移動先の一覧に掲げられるかどうかを返す。更新日時・作成日時・アクセス日時は通常のフォルダーにしかなく、元の場所・削除日時はごみ箱にしかない。
+	/// 指定の列が、移動先の一覧に掲げられるかどうかを返す。更新日時・作成日時・アクセス日時・種類は通常のフォルダーにしかなく、元の場所・削除日時はごみ箱にしかない。
 	/// </summary>
 	/// <param name="column">判定する列。</param>
 	/// <param name="recycleBin">移動先がごみ箱なら true。</param>
@@ -1818,7 +1850,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	{
 		return column switch
 		{
-			FileSortColumn.Modified or FileSortColumn.Created or FileSortColumn.Accessed => !recycleBin,
+			FileSortColumn.Modified or FileSortColumn.Created or FileSortColumn.Accessed or FileSortColumn.Type => !recycleBin,
 			FileSortColumn.OriginalLocation or FileSortColumn.DeletedAt => recycleBin,
 			_ => true,
 		};
@@ -2027,6 +2059,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 			FileSortColumn.Accessed when a is FileSystemEntry x && b is FileSystemEntry y => DateTime.Compare(x.Accessed, y.Accessed),
 			FileSortColumn.OriginalLocation when a is RecycleBinEntry x && b is RecycleBinEntry y => NaturalNameComparer.Compare(x.OriginalLocation, y.OriginalLocation),
 			FileSortColumn.DeletedAt when a is RecycleBinEntry x && b is RecycleBinEntry y => DateTime.Compare(x.DeletedAt, y.DeletedAt),
+			FileSortColumn.Type when a is FileSystemEntry x && b is FileSystemEntry y => NaturalNameComparer.Compare(x.TypeText, y.TypeText),
 			FileSortColumn.Size => a.Size.CompareTo(b.Size),
 			_ => NaturalNameComparer.Compare(a.Name, b.Name),
 		};
@@ -3484,6 +3517,24 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		}
 
 		return request;
+	}
+
+
+
+
+	/// <summary>
+	/// 変更ファイルの作業ツリー上のフルパスを返す。改名では改名後のパスを指す。削除済みなどでディスクに実体が無い場合もパス自体は組み立てて返すため、実在の確認は呼び出し側で行う。
+	/// </summary>
+	/// <param name="entry">対象の変更ファイル。</param>
+	/// <returns>作業ツリー上のフルパス。現在地が git 管理下でなければ null。</returns>
+	public string? GetWorkingTreeFullPath(DiffFileEntry entry)
+	{
+		if (currentRepositoryWorkingDirectory is null)
+		{
+			return null;
+		}
+
+		return Path.Combine(currentRepositoryWorkingDirectory, entry.Path.Replace('/', Path.DirectorySeparatorChar));
 	}
 
 

@@ -378,6 +378,12 @@
 	<data name="MenuDeleteTag" xml:space="preserve">
 		<value>タグを削除</value>
 	</data>
+	<data name="MenuCopyTagNameNamed" xml:space="preserve">
+		<value>タグ名 {0} をコピー</value>
+	</data>
+	<data name="MenuCopyTagName" xml:space="preserve">
+		<value>タグ名をコピー</value>
+	</data>
 	<data name="DeleteTagDialogTitle" xml:space="preserve">
 		<value>タグを削除</value>
 	</data>
@@ -389,6 +395,9 @@
 	</data>
 	<data name="MenuSwitchBranchNamed" xml:space="preserve">
 		<value>{0} に切り替え</value>
+	</data>
+	<data name="MenuCopyBranchNameNamed" xml:space="preserve">
+		<value>ブランチ名 {0} をコピー</value>
 	</data>
 
 	<!-- ファイル一覧のツールバーと列見出し -->
@@ -424,6 +433,9 @@
 	</data>
 	<data name="FilesHeaderSize.Text" xml:space="preserve">
 		<value>サイズ</value>
+	</data>
+	<data name="FilesHeaderType.Text" xml:space="preserve">
+		<value>種類</value>
 	</data>
 	<data name="FilesHeaderOriginalLocation.Text" xml:space="preserve">
 		<value>元の場所</value>
@@ -462,6 +474,12 @@
 	</data>
 	<data name="SortSizeDesc" xml:space="preserve">
 		<value>サイズ (大きい順)</value>
+	</data>
+	<data name="SortTypeAsc" xml:space="preserve">
+		<value>種類 (A→Z)</value>
+	</data>
+	<data name="SortTypeDesc" xml:space="preserve">
+		<value>種類 (Z→A)</value>
 	</data>
 	<data name="SortOriginalLocationAsc" xml:space="preserve">
 		<value>元の場所 (A→Z)</value>
@@ -706,5 +724,13 @@
 	</data>
 	<data name="DiffOpenFailed" xml:space="preserve">
 		<value>差分を {0} で開けませんでした。</value>
+	</data>
+
+	<!-- ドラッグアンドドロップ(コードで組み立てる) -->
+	<data name="DragDropMoveToFolder" xml:space="preserve">
+		<value>{0} へ移動</value>
+	</data>
+	<data name="DragDropCopyToFolder" xml:space="preserve">
+		<value>{0} へコピー</value>
 	</data>
 </root>

@@ -12,10 +12,24 @@ namespace Gitplorer.Core.Services;
 /// </summary>
 public sealed class FileSystemService
 {
+	private readonly IFileTypeNameProvider typeNameProvider;
+
 	/// <summary>
 	/// 列挙結果に隠し属性の項目(隠しファイル・隠しフォルダー)を含めるかどうか。既定は false で、隠し属性の項目を除外する。true にすると隠し属性の項目も列挙する。システム属性の項目はこの設定に関わらず常に除外する。フォルダー列挙(<see cref="GetSubDirectories"/>・<see cref="GetEntries"/>)と展開シェブロン判定(<see cref="HasSubDirectories"/>)がいずれもこの設定に従う。
 	/// </summary>
 	public bool IncludeHidden { get; set; }
+
+	/// <summary>
+	/// ファイルシステムの列挙を担うサービスを生成する。
+	/// </summary>
+	/// <param name="typeNameProvider">項目の種類の表示名を引く仕組み。</param>
+	public FileSystemService(IFileTypeNameProvider typeNameProvider)
+	{
+		this.typeNameProvider = typeNameProvider;
+	}
+
+
+
 
 	/// <summary>
 	/// ツリーのルートとなる利用可能なドライブの一覧を返す。準備のできていないドライブ(空の光学ドライブや切断中のネットワークドライブ等)は除外する。
@@ -119,7 +133,7 @@ public sealed class FileSystemService
 
 					var isDirectory = (info.Attributes & FileAttributes.Directory) != 0;
 					var size = isDirectory ? 0L : ((FileInfo)info).Length;
-					var item = new FileSystemEntry(info.Name, info.FullName, isDirectory, info.LastWriteTime, info.CreationTime, info.LastAccessTime, size, (info.Attributes & FileAttributes.Hidden) != 0);
+					var item = new FileSystemEntry(info.Name, info.FullName, isDirectory, info.LastWriteTime, info.CreationTime, info.LastAccessTime, size, typeNameProvider.GetTypeName(info.FullName, isDirectory), (info.Attributes & FileAttributes.Hidden) != 0);
 					if (isDirectory)
 					{
 						directories.Add(item);
@@ -230,16 +244,16 @@ public sealed class FileSystemService
 	/// <param name="fullPath">項目のフルパス。</param>
 	/// <param name="isDirectory">フォルダーなら true、ファイルなら false。</param>
 	/// <returns>組み立てた項目。</returns>
-	private static FileSystemEntry BuildEntry(string fullPath, bool isDirectory)
+	private FileSystemEntry BuildEntry(string fullPath, bool isDirectory)
 	{
 		if (isDirectory)
 		{
 			var info = new DirectoryInfo(fullPath);
-			return new FileSystemEntry(info.Name, info.FullName, true, info.LastWriteTime, info.CreationTime, info.LastAccessTime, 0L, (info.Attributes & FileAttributes.Hidden) != 0);
+			return new FileSystemEntry(info.Name, info.FullName, true, info.LastWriteTime, info.CreationTime, info.LastAccessTime, 0L, typeNameProvider.GetTypeName(info.FullName, true), (info.Attributes & FileAttributes.Hidden) != 0);
 		}
 
 		var file = new FileInfo(fullPath);
-		return new FileSystemEntry(file.Name, file.FullName, false, file.LastWriteTime, file.CreationTime, file.LastAccessTime, file.Length, (file.Attributes & FileAttributes.Hidden) != 0);
+		return new FileSystemEntry(file.Name, file.FullName, false, file.LastWriteTime, file.CreationTime, file.LastAccessTime, file.Length, typeNameProvider.GetTypeName(file.FullName, false), (file.Attributes & FileAttributes.Hidden) != 0);
 	}
 
 

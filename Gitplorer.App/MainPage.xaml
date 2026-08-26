@@ -95,6 +95,7 @@
 		<controls:ColumnState x:Key="FilesCreatedColumn" />
 		<controls:ColumnState x:Key="FilesAccessedColumn" />
 		<controls:ColumnState x:Key="FilesSizeColumn" />
+		<controls:ColumnState x:Key="FilesTypeColumn" />
 		<controls:ColumnState x:Key="CommitShaColumn" />
 
 		<!-- ごみ箱の一覧の各列の表示・非表示。掲げる列が通常のフォルダーと異なるため、共通のサイズ列も含めて別の実体を持ち、表示の記憶も別に保つ。 -->
@@ -121,7 +122,7 @@
 			</Setter>
 		</Style>
 
-		<!-- 注釈付きタグの札。中身(メッセージ・貼った人・日時)を持つ第一級オブジェクトとして、アクセント色で塗りつぶしタグ形のアイコンを添えて重く見せる。ホバーで中身を覗かせる。TagRef 1 件を受け取る。 -->
+		<!-- 注釈付きタグの札。中身(メッセージ・貼った人・日時)を持つ第一級オブジェクトとして、アクセント色で塗りつぶしタグ形のアイコンを添えて重く見せる。ホバーで中身を覗かせる。札の右クリックでそのタグ名のコピーを先頭に据えたメニューを出す。TagRef 1 件を受け取る。 -->
 		<DataTemplate x:Key="AnnotatedTagPillTemplate" x:DataType="models:TagRef">
 			<Border
 				Margin="0,0,6,0"
@@ -130,6 +131,7 @@
 				Background="{ThemeResource AccentFillColorDefaultBrush}"
 				BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
 				BorderThickness="1"
+				ContextRequested="TagPill_ContextRequested"
 				CornerRadius="3"
 				ToolTipService.ToolTip="{x:Bind AnnotationTooltip}">
 				<StackPanel Orientation="Horizontal" Spacing="4">
@@ -147,7 +149,7 @@
 			</Border>
 		</DataTemplate>
 
-		<!-- 軽量タグの札。コミットを指すだけのポインタとして、塗りを持たずアクセント色の縁取りだけの中空の札で軽く見せる。TagRef 1 件を受け取る。 -->
+		<!-- 軽量タグの札。コミットを指すだけのポインタとして、塗りを持たずアクセント色の縁取りだけの中空の札で軽く見せる。札の右クリックでそのタグ名のコピーを先頭に据えたメニューを出す。TagRef 1 件を受け取る。 -->
 		<DataTemplate x:Key="LightweightTagPillTemplate" x:DataType="models:TagRef">
 			<Border
 				Margin="0,0,6,0"
@@ -156,6 +158,7 @@
 				Background="Transparent"
 				BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
 				BorderThickness="1"
+				ContextRequested="TagPill_ContextRequested"
 				CornerRadius="3">
 				<TextBlock
 					VerticalAlignment="Center"
@@ -171,7 +174,7 @@
 			Annotated="{StaticResource AnnotatedTagPillTemplate}"
 			Lightweight="{StaticResource LightweightTagPillTemplate}" />
 
-		<!-- HEAD 以外のブランチの札。指すコミットの節点と同じレーンの色で縁取り、内側を塗らない中空の札に git ブランチ形のアイコンを添える。色でグラフのレーンとひも付け、どの色の線がどのブランチかを辿れるようにする。リモート追跡枝は薄く描いてローカルと分ける。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。札の右クリックでその枝への切り替えを先頭に据えたメニューを出す。BranchRef 1 件を受け取る。 -->
+		<!-- HEAD 以外のブランチの札。指すコミットの節点と同じレーンの色で縁取り、内側を塗らない中空の札に git ブランチ形のアイコンを添える。色でグラフのレーンとひも付け、どの色の線がどのブランチかを辿れるようにする。リモート追跡枝は薄く描いてローカルと分ける。アイコンは環境に依らず確実に出るよう、フォントのグリフではなく自前の Path で描く。札の右クリックでその枝への切り替えとブランチ名のコピーを先頭に据えたメニューを出す。切り替えを持つのはローカルの枝だけで、リモート追跡枝のメニューはコピーから始まる。BranchRef 1 件を受け取る。 -->
 		<DataTemplate x:Key="BranchPillTemplate" x:DataType="models:BranchRef">
 			<Border
 				Margin="0,0,6,0"
@@ -201,7 +204,7 @@
 			</Border>
 		</DataTemplate>
 
-		<!-- 現在の枝(HEAD)の札。今いる場所を示すものとして、レーンの色で塗りつぶした札にし、他の枝の中空の札から際立たせる。文字とアイコンは塗りの上で読めるよう白基調にする。中空の札と同じ右クリックの入口を持たせるが、今いる枝には切り替える先が無いため、入口の側が切り替えの項目を出さずに行のメニューへ委ねる。BranchRef 1 件を受け取る。 -->
+		<!-- 現在の枝(HEAD)の札。今いる場所を示すものとして、レーンの色で塗りつぶした札にし、他の枝の中空の札から際立たせる。文字とアイコンは塗りの上で読めるよう白基調にする。中空の札と同じ右クリックの入口を持たせるが、今いる枝には切り替える先が無いため、メニューは切り替えを持たずブランチ名のコピーから始まる。BranchRef 1 件を受け取る。 -->
 		<DataTemplate x:Key="HeadBranchPillTemplate" x:DataType="models:BranchRef">
 			<Border
 				Margin="0,0,6,0"
@@ -2566,7 +2569,7 @@
 							TextChanged="FileSearchBox_TextChanged" />
 					</Grid>
 
-					<!-- 列見出し。各列はクリックで並び替えるボタンにし、並び基準の列には昇順・降順を表すシェブロンを添える。左右の内側余白は項目コンテナの Padding と一致させ、列の間隔(12px)は各見出しボタンの中身の左マージンで確保して行テンプレート側と一致させる。下辺の区切り線でリスト本体と分ける。リストの縦スクロールバーが幅を予約するときは、コード側で右余白へ同じ幅を足して列位置をリストと揃える。右クリックで日時・サイズの各列の表示・非表示を切り替えるメニューを出す。空欄部分でも右クリックを拾えるよう透明の地を敷く。名前以外の各列は表示・非表示を切り替えられるため Auto 幅とし、固定幅のボタンを畳むと間隔ごと消える。 -->
+					<!-- 列見出し。各列はクリックで並び替えるボタンにし、並び基準の列には昇順・降順を表すシェブロンを添える。左右の内側余白は項目コンテナの Padding と一致させ、列の間隔(12px)は各見出しボタンの中身の左マージンで確保して行テンプレート側と一致させる。下辺の区切り線でリスト本体と分ける。リストの縦スクロールバーが幅を予約するときは、コード側で右余白へ同じ幅を足して列位置をリストと揃える。右クリックで日時・サイズ・種類の各列の表示・非表示を切り替えるメニューを出す。空欄部分でも右クリックを拾えるよう透明の地を敷く。名前以外の各列は表示・非表示を切り替えられるため Auto 幅とし、固定幅のボタンを畳むと間隔ごと消える。 -->
 					<Grid
 						x:Name="FilesHeaderGrid"
 						Grid.Row="1"
@@ -2576,6 +2579,7 @@
 						BorderThickness="0,0,0,1">
 						<Grid.ColumnDefinitions>
 							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="Auto" />
 							<ColumnDefinition Width="Auto" />
 							<ColumnDefinition Width="Auto" />
 							<ColumnDefinition Width="Auto" />
@@ -2605,6 +2609,11 @@
 									x:Name="FilesColumnMenuSize"
 									Click="FilesColumnMenu_Click"
 									Tag="size" />
+								<ToggleMenuFlyoutItem
+									x:Uid="FilesHeaderType"
+									x:Name="FilesColumnMenuType"
+									Click="FilesColumnMenu_Click"
+									Tag="type" />
 							</MenuFlyout>
 						</Grid.ContextFlyout>
 
@@ -2731,6 +2740,33 @@
 									Style="{StaticResource CaptionTextBlockStyle}" />
 								<FontIcon
 									x:Name="SizeSortGlyph"
+									VerticalAlignment="Center"
+									FontSize="10"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Glyph="&#xE70E;"
+									Visibility="Collapsed" />
+							</StackPanel>
+						</Button>
+
+						<Button
+							Grid.Column="5"
+							Width="172"
+							Click="FilesHeader_Click"
+							Style="{StaticResource ColumnHeaderButtonStyle}"
+							Tag="type"
+							Visibility="{Binding Visibility, Source={StaticResource FilesTypeColumn}}">
+							<StackPanel
+								Margin="12,0,0,0"
+								Orientation="Horizontal"
+								Spacing="4">
+								<TextBlock
+									x:Uid="FilesHeaderType"
+									x:Name="TypeHeaderText"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource CaptionTextBlockStyle}" />
+								<FontIcon
+									x:Name="TypeSortGlyph"
 									VerticalAlignment="Center"
 									FontSize="10"
 									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -2882,12 +2918,15 @@
 						</Button>
 					</Grid>
 
-					<!-- ファイル一覧本体。項目の左右余白はコンテナの Padding で決め、見出しの左右余白と一致させる。項目の内容が列いっぱいに広がるよう HorizontalContentAlignment を Stretch にする。SelectionMode を Extended とし、Ctrl・Shift クリックや Ctrl+A による複数選択はエクスプローラーと同じく ListView の標準動作に任せる。 -->
+					<!-- ファイル一覧本体。項目の左右余白はコンテナの Padding で決め、見出しの左右余白と一致させる。項目の内容が列いっぱいに広がるよう HorizontalContentAlignment を Stretch にする。SelectionMode を Extended とし、Ctrl・Shift クリックや Ctrl+A による複数選択はエクスプローラーと同じく ListView の標準動作に任せる。AllowDrop により、フォルダー項目の上はファイル・フォルダーのドロップ先になる。受け入れの判定は DragOver が、実体の移動・複製は Drop が受け持つ。 -->
 					<ListView
 						x:Name="FilesView"
 						Grid.Row="2"
 						Padding="0"
+						AllowDrop="True"
 						DoubleTapped="FilesView_DoubleTapped"
+						DragOver="FilesView_DragOver"
+						Drop="FilesView_Drop"
 						ItemsPanel="{StaticResource FilesDetailsItemsPanel}"
 						ItemsSource="{x:Bind ViewModel.FilesSource, Mode=OneWay}"
 						PointerCanceled="FilesView_PointerCanceled"
@@ -3043,6 +3082,16 @@
 													GroupName="FilesSortCombo"
 													Tag="size-desc" />
 												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuTypeAsc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="type-asc" />
+												<RadioMenuFlyoutItem
+													x:Name="FilesSortMenuTypeDesc"
+													Click="FilesSortCombo_Click"
+													GroupName="FilesSortCombo"
+													Tag="type-desc" />
+												<RadioMenuFlyoutItem
 													x:Name="FilesSortMenuOriginalLocationAsc"
 													Click="FilesSortCombo_Click"
 													GroupName="FilesSortCombo"
@@ -3087,6 +3136,7 @@
 										<ColumnDefinition Width="Auto" />
 										<ColumnDefinition Width="Auto" />
 										<ColumnDefinition Width="Auto" />
+										<ColumnDefinition Width="Auto" />
 									</Grid.ColumnDefinitions>
 
 									<!-- 名前列: アイコンと名前。名前編集中は入力欄に譲る。このブロックの矩形が右クリックで項目メニューを出す当たり判定を兼ねるため、透明背景でアイコンと名前の間の隙間まで拾いつつ、通常は内容の幅までしか広げない。名前の右の空白はどの要素にも覆われず、ListView 側の空欄用メニューが出る。名前編集中は入力欄に幅を与えるため列いっぱいに広げる。 -->
@@ -3126,7 +3176,7 @@
 											Visibility="{x:Bind local:MainPage.VisibleWhenEditing(IsEditing), Mode=OneWay}" />
 									</Grid>
 
-									<!-- 日付・サイズ列。器の Border は地を持たないため当たり判定にならず、文字の矩形の上だけで項目メニューが出る。日付は左寄せ、サイズは右寄せで並べる。 -->
+									<!-- 日付・サイズ・種類列。器の Border は地を持たないため当たり判定にならず、文字の矩形の上だけで項目メニューが出る。日付と種類は左寄せ、サイズは右寄せで並べる。 -->
 									<Border
 										Grid.Column="1"
 										Width="172"
@@ -3170,6 +3220,18 @@
 											VerticalAlignment="Center"
 											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
 											Text="{x:Bind SizeText, Mode=OneWay}" />
+									</Border>
+									<Border
+										Grid.Column="5"
+										Width="172"
+										Padding="12,0,0,0"
+										Visibility="{Binding Visibility, Source={StaticResource FilesTypeColumn}}">
+										<TextBlock
+											HorizontalAlignment="Left"
+											VerticalAlignment="Center"
+											Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+											Text="{x:Bind TypeText, Mode=OneWay}"
+											TextTrimming="CharacterEllipsis" />
 									</Border>
 								</Grid>
 							</DataTemplate>
@@ -3346,6 +3408,22 @@
 					ScrollViewer.VerticalScrollBarVisibility="Auto"
 					TextWrapping="Wrap"
 					VerticalContentAlignment="Top" />
+
+				<!-- 注釈付きタグへタグの作者として刻まれる身元。付けた後で誰の名前が残ったかを知るのではなく、付ける前に確かめられるようにする。軽量タグは署名を持たないため、注釈欄と一緒に畳む。 -->
+				<TextBlock
+					x:Name="TagIdentityNotice"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextTrimming="CharacterEllipsis"
+					Visibility="Collapsed" />
+
+				<!-- user.name / user.email が未設定で、注釈付きタグに要る署名を作れない旨。押してから失敗で気づかせず、開いた時点で設定漏れを知らせる。開いたまま設定を直せば貼れるため、確定そのものは塞がない。 -->
+				<TextBlock
+					x:Name="TagIdentityMissingNotice"
+					Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					TextWrapping="Wrap"
+					Visibility="Collapsed" />
 			</StackPanel>
 		</ContentDialog>
 

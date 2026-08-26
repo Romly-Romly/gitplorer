@@ -100,6 +100,9 @@ public partial class App : Application
 		// ファイルアイコンは OS のシェルから引くためガワ側で実装し、Core のインターフェースへ紐付ける。
 		services.AddSingleton<IFileIconProvider, ShellFileIconProvider>();
 
+		// ファイルの種類の表示名も OS のシェルから引くためガワ側で実装し、Core のインターフェースへ紐付ける。
+		services.AddSingleton<IFileTypeNameProvider, ShellFileTypeNameProvider>();
+
 		// ごみ箱は OS の仕組みのためガワ側で実装し、Core のインターフェースへ紐付ける。項目を送り込む側と、ごみ箱そのものを開いて中身を扱う側で分ける。
 		services.AddSingleton<IRecycleBin, ShellRecycleBin>();
 		services.AddSingleton<IRecycleBinFolder, ShellRecycleBinFolder>();

@@ -58,10 +58,24 @@ public sealed class DefaultAppCache
 	/// </summary>
 	/// <param name="entry">開く対象の項目。</param>
 	/// <returns>既定のアプリ。フォルダーや、開く相手の決まっていない項目では null。</returns>
-	public async Task<DefaultApp?> GetAsync(FileSystemEntry entry)
+	public Task<DefaultApp?> GetAsync(FileSystemEntry entry)
 	{
-		// フォルダーを開くのは自アプリの中での移動であり、開く相手のアプリを持たない。拡張子を持たないファイルにも関連付けが無い。
-		var extension = entry.IsDirectory ? string.Empty : Path.GetExtension(entry.FullPath);
+		// フォルダーを開くのは自アプリの中での移動であり、開く相手のアプリを持たない。
+		return entry.IsDirectory ? Task.FromResult<DefaultApp?>(null) : GetAsync(entry.FullPath);
+	}
+
+
+
+
+	/// <summary>
+	/// 指定パスのファイルを開く既定のアプリを取り出す。ファイル一覧の項目を持たない呼び出し側のための口。UI スレッドから呼ぶ。
+	/// </summary>
+	/// <param name="fullPath">開く対象のファイルのフルパス。実在するファイルを指すこと。</param>
+	/// <returns>既定のアプリ。開く相手の決まっていないファイルでは null。</returns>
+	public async Task<DefaultApp?> GetAsync(string fullPath)
+	{
+		// 拡張子を持たないファイルには関連付けが無い。
+		var extension = Path.GetExtension(fullPath);
 		if (extension.Length == 0)
 		{
 			return null;
@@ -77,7 +91,7 @@ public sealed class DefaultAppCache
 		var icon = association.IconReference switch
 		{
 			null => null,
-			SelfIconReference => await icons.GetAsync(entry),
+			SelfIconReference => await icons.GetForFileAsync(fullPath),
 			var reference => await ResolveIconAsync(reference),
 		};
 

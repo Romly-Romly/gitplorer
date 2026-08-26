@@ -12,7 +12,7 @@ using static Gitplorer_App.Interop.ShellFileOperationNativeMethods;
 namespace Gitplorer_App.Services;
 
 /// <summary>
-/// ファイルのコピー・切り取り・貼り付けを Windows のシェルへ委ねる <see cref="IClipboardService"/> の実装。クリップボードには CF_HDROP でパスの一覧を、「Preferred DropEffect」でコピーか切り取りかを載せることで、エクスプローラーとの相互のやり取りを成り立たせる。貼り付けの実体は SHFileOperation に委ね、進捗の表示と衝突時の確認をシェルへ任せる。
+/// ファイルのコピー・切り取り・貼り付けを Windows のシェルへ委ねる <see cref="IClipboardService"/> の実装。クリップボードには CF_HDROP でパスの一覧を、「Preferred DropEffect」でコピーか切り取りかを載せることで、エクスプローラーとの相互のやり取りを成り立たせる。貼り付けや、クリップボードを介さない移動・複製(ドラッグアンドドロップの受け入れ)の実体は SHFileOperation に委ね、進捗の表示と衝突時の確認をシェルへ任せる。
 /// </summary>
 public sealed class ShellClipboard : IClipboardService
 {
@@ -88,7 +88,40 @@ public sealed class ShellClipboard : IClipboardService
 			return false;
 		}
 
-		return TransferInto(paths, destination, cut: false);
+		return TransferInto(paths, destination, move: false);
+	}
+
+
+
+
+	/// <inheritdoc />
+	public bool TransferInto(IReadOnlyList<string> paths, string destinationFolder, bool move)
+	{
+		if (paths.Count == 0)
+		{
+			return false;
+		}
+
+		ushort flags = FOF_NOCONFIRMMKDIR;
+
+		// 宛先がコピー元と同じフォルダーのときは、宛先に必ず同名の項目が既にあるため、上書きの確認をシェルに問わせず、自動で「 - コピー」などの別名を付けて複製する。別フォルダーへの操作ではこの旗を立てず、名前が衝突したら置換か別名かの確認をシェルに委ねる。移動では同じフォルダーへ移しても意味を成さないため、複製のときだけ対象にする。
+		if (!move && SharesFolderWithDestination(paths, destinationFolder))
+		{
+			flags |= FOF_RENAMEONCOLLISION;
+		}
+
+		var operation = new SHFILEOPSTRUCT
+		{
+			hwnd = App.WindowHandle,
+			wFunc = move ? FO_MOVE : FO_COPY,
+
+			// 複数の対象はヌル文字区切りで並べ、末尾をヌル文字2つで閉じる。文字列の marshaling が終端のヌル文字を1つ足すため、こちらでは各パスをヌル文字で繋ぎ、末尾に1つだけ添える。
+			pFrom = string.Join('\0', paths) + '\0',
+			pTo = destinationFolder + '\0',
+			fFlags = flags,
+		};
+
+		return SHFileOperation(ref operation) == 0 && !operation.fAnyOperationsAborted;
 	}
 
 
@@ -280,45 +313,11 @@ public sealed class ShellClipboard : IClipboardService
 
 
 	/// <summary>
-	/// 指定した項目を宛先フォルダーへ複製または移動する。実体は SHFileOperation に委ね、進捗の表示と、名前が衝突したときの上書き確認をシェルへ任せる。
+	/// 宛先のフォルダーが、複製・移動する項目のいずれかが今あるフォルダーと同じかどうかを返す。同じ場合、その項目を複製すると宛先に必ず同名の項目が既にある状態になる。パスの比較は末尾の区切り記号の有無と大文字小文字の違いを無視する。
 	/// </summary>
 	/// <param name="sources">複製・移動する項目のフルパスの一覧。</param>
 	/// <param name="destinationFolder">宛先フォルダーのフルパス。</param>
-	/// <param name="cut">true なら移動、false なら複製。</param>
-	/// <returns>操作できたら true。中断・失敗したときは false。</returns>
-	private static bool TransferInto(IReadOnlyList<string> sources, string destinationFolder, bool cut)
-	{
-		ushort flags = FOF_NOCONFIRMMKDIR;
-
-		// 貼り付け先がコピー元と同じフォルダーのときは、宛先に必ず同名の項目が既にあるため、上書きの確認をシェルに問わせず、自動で「 - コピー」などの別名を付けて複製する。別フォルダーへ貼るときはこの旗を立てず、名前が衝突したら置換か別名かの確認をシェルに委ねる。移動では同じフォルダーへ移しても意味を成さないため、複製のときだけ対象にする。
-		if (!cut && SharesFolderWithDestination(sources, destinationFolder))
-		{
-			flags |= FOF_RENAMEONCOLLISION;
-		}
-
-		var operation = new SHFILEOPSTRUCT
-		{
-			hwnd = App.WindowHandle,
-			wFunc = cut ? FO_MOVE : FO_COPY,
-
-			// 複数の対象はヌル文字区切りで並べ、末尾をヌル文字2つで閉じる。文字列の marshaling が終端のヌル文字を1つ足すため、こちらでは各パスをヌル文字で繋ぎ、末尾に1つだけ添える。
-			pFrom = string.Join('\0', sources) + '\0',
-			pTo = destinationFolder + '\0',
-			fFlags = flags,
-		};
-
-		return SHFileOperation(ref operation) == 0 && !operation.fAnyOperationsAborted;
-	}
-
-
-
-
-	/// <summary>
-	/// 貼り付け先のフォルダーが、複製・移動する項目のいずれかが今あるフォルダーと同じかどうかを返す。同じ場合、その項目を貼り付けると宛先に必ず同名の項目が既にある状態になる。パスの比較は末尾の区切り記号の有無と大文字小文字の違いを無視する。
-	/// </summary>
-	/// <param name="sources">複製・移動する項目のフルパスの一覧。</param>
-	/// <param name="destinationFolder">貼り付け先フォルダーのフルパス。</param>
-	/// <returns>いずれかの項目が貼り付け先と同じフォルダーにあれば true。</returns>
+	/// <returns>いずれかの項目が宛先と同じフォルダーにあれば true。</returns>
 	private static bool SharesFolderWithDestination(IReadOnlyList<string> sources, string destinationFolder)
 	{
 		var destination = TrimSeparators(destinationFolder);

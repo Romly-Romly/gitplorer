@@ -331,7 +331,7 @@
 		<value>{0} はタグ名として使えません。</value>
 	</data>
 	<data name="TagIdentityMissing" xml:space="preserve">
-		<value>タグを貼る人が未設定です。git config で user.name と user.email を設定してください。</value>
+		<value>タグの作者が未設定です。git config で user.name と user.email を設定してください。</value>
 	</data>
 	<data name="TagCreateFailed" xml:space="preserve">
 		<value>タグ {0} を付けられませんでした。</value>
@@ -347,6 +347,9 @@
 	</data>
 	<data name="StatusTagDeleteFailed" xml:space="preserve">
 		<value>タグ {0} を削除できませんでした。</value>
+	</data>
+	<data name="TagIdentityTagger" xml:space="preserve">
+		<value>タグの作者: {0}</value>
 	</data>
 	<data name="BranchAlreadyExists" xml:space="preserve">
 		<value>ブランチ {0} は既にあります。</value>

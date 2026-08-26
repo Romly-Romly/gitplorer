@@ -56,7 +56,20 @@ public sealed class FileIconCache
 	{
 		var path = entry.FullPath;
 		var isDirectory = entry.IsDirectory;
-		return GetOrResolveAsync(KeyFor(entry), () => provider.GetIcon(path, isDirectory));
+		return GetOrResolveAsync(KeyFor(path, isDirectory), () => provider.GetIcon(path, isDirectory));
+	}
+
+
+
+
+	/// <summary>
+	/// 指定パスのファイルのアイコンを取り出す。ファイル一覧の項目を持たない呼び出し側のための口で、貯める鍵も引き方も <see cref="GetAsync(FileSystemEntryBase)"/> のファイルの場合と同じ。UI スレッドから呼ぶ。
+	/// </summary>
+	/// <param name="path">アイコンを引くファイルのフルパス。実在するファイルを指すこと。</param>
+	/// <returns>アイコンのビットマップ。引けなければ null。</returns>
+	public Task<ImageSource?> GetForFileAsync(string path)
+	{
+		return GetOrResolveAsync(KeyFor(path, false), () => provider.GetIcon(path, false));
 	}
 
 
@@ -72,7 +85,7 @@ public sealed class FileIconCache
 	{
 		var path = entry.FullPath;
 		var isDirectory = entry.IsDirectory;
-		return GetOrResolveAsync(SizedKeyPrefix + pixelSize + "|" + KeyFor(entry), () => provider.GetIcon(path, isDirectory, pixelSize));
+		return GetOrResolveAsync(SizedKeyPrefix + pixelSize + "|" + KeyFor(path, isDirectory), () => provider.GetIcon(path, isDirectory, pixelSize));
 	}
 
 
@@ -170,21 +183,22 @@ public sealed class FileIconCache
 	/// <summary>
 	/// 項目のアイコンを貯める鍵を決める。同じ見た目のアイコンになる項目が同じ鍵に集まるようにする。
 	/// </summary>
-	/// <param name="entry">鍵を決める項目。</param>
+	/// <param name="path">鍵を決める項目のフルパス。</param>
+	/// <param name="isDirectory">フォルダーなら true。</param>
 	/// <returns>貯める鍵。</returns>
-	private string KeyFor(FileSystemEntryBase entry)
+	private string KeyFor(string path, bool isDirectory)
 	{
-		if (entry.IsDirectory)
+		if (isDirectory)
 		{
 			return DirectoryKey;
 		}
 
-		if (provider.IsPerItemIcon(entry.FullPath, false))
+		if (provider.IsPerItemIcon(path, false))
 		{
-			return entry.FullPath;
+			return path;
 		}
 
-		var extension = Path.GetExtension(entry.FullPath);
+		var extension = Path.GetExtension(path);
 		return extension.Length == 0 ? NoExtensionKey : extension;
 	}
 }

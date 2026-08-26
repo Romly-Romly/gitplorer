@@ -2,6 +2,20 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.7.0 — 2026/08/27
+
+### Added
+
+- When adding a tag, the tag author (user.name/user.email) is now shown. A warning is shown when they are not set.
+- Added a "Type" column to the details view of the file list.
+- Move or copy items by dragging and dropping them onto folders in the file list. Dragging within the same window moves them, dragging from other apps copies them. Hold Ctrl (copy) / Shift (move) to override.
+- Copy tag and branch names shown in the commit log from their context menus.
+- Added "Open", "Open in Explorer", "Copy path", and "Copy file name" to the changed files list context menu.
+
+### Changed
+
+- Dragging and dropping from the file list to Explorer now behaves the same as Explorer itself (move within the same drive, copy across drives) instead of always copying.
+
 ## 0.6.0 — 2026/08/21
 
 ### Added

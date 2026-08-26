@@ -18,6 +18,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.ApplicationModel.DataTransfer.DragDrop;
 using Windows.Storage;
 using Windows.UI.Text;
 
@@ -172,6 +173,11 @@ public sealed partial class MainPage : Page
 	/// ファイル一覧のサイズ列の表示状態。扱いは <see cref="filesModifiedColumn"/> と同じ。
 	/// </summary>
 	private readonly ColumnState filesSizeColumn;
+
+	/// <summary>
+	/// ファイル一覧の種類列の表示状態。扱いは <see cref="filesModifiedColumn"/> と同じ。
+	/// </summary>
+	private readonly ColumnState filesTypeColumn;
 
 	/// <summary>
 	/// コミットログの SHA 列の表示状態。扱いは <see cref="filesModifiedColumn"/> と同じ。
@@ -433,6 +439,7 @@ public sealed partial class MainPage : Page
 		filesCreatedColumn = (ColumnState)Resources["FilesCreatedColumn"];
 		filesAccessedColumn = (ColumnState)Resources["FilesAccessedColumn"];
 		filesSizeColumn = (ColumnState)Resources["FilesSizeColumn"];
+		filesTypeColumn = (ColumnState)Resources["FilesTypeColumn"];
 		commitShaColumn = (ColumnState)Resources["CommitShaColumn"];
 		recycleBinOriginalLocationColumn = (ColumnState)Resources["RecycleBinOriginalLocationColumn"];
 		recycleBinDeletedAtColumn = (ColumnState)Resources["RecycleBinDeletedAtColumn"];
@@ -441,6 +448,7 @@ public sealed partial class MainPage : Page
 		filesCreatedColumn.IsVisible = columns.FilesCreated;
 		filesAccessedColumn.IsVisible = columns.FilesAccessed;
 		filesSizeColumn.IsVisible = columns.FilesSize;
+		filesTypeColumn.IsVisible = columns.FilesType;
 		commitShaColumn.IsVisible = columns.CommitSha;
 		recycleBinOriginalLocationColumn.IsVisible = columns.RecycleBinOriginalLocation;
 		recycleBinDeletedAtColumn.IsVisible = columns.RecycleBinDeletedAt;
@@ -1135,6 +1143,7 @@ public sealed partial class MainPage : Page
 			"created" => FileSortColumn.Created,
 			"accessed" => FileSortColumn.Accessed,
 			"size" => FileSortColumn.Size,
+			"type" => FileSortColumn.Type,
 			"originalLocation" => FileSortColumn.OriginalLocation,
 			"deletedAt" => FileSortColumn.DeletedAt,
 			_ => FileSortColumn.Name,
@@ -1161,6 +1170,8 @@ public sealed partial class MainPage : Page
 			(FilesSortMenuAccessedDesc, "SortAccessedDesc", FileSortColumn.Accessed, false),
 			(FilesSortMenuSizeAsc, "SortSizeAsc", FileSortColumn.Size, true),
 			(FilesSortMenuSizeDesc, "SortSizeDesc", FileSortColumn.Size, false),
+			(FilesSortMenuTypeAsc, "SortTypeAsc", FileSortColumn.Type, true),
+			(FilesSortMenuTypeDesc, "SortTypeDesc", FileSortColumn.Type, false),
 			(FilesSortMenuOriginalLocationAsc, "SortOriginalLocationAsc", FileSortColumn.OriginalLocation, true),
 			(FilesSortMenuOriginalLocationDesc, "SortOriginalLocationDesc", FileSortColumn.OriginalLocation, false),
 			(FilesSortMenuDeletedAtAsc, "SortDeletedAtAsc", FileSortColumn.DeletedAt, true),
@@ -1179,7 +1190,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// 指定の列が、現在地の一覧に掲げられているかどうかを返す。更新日時・作成日時・アクセス日時は通常のフォルダーにしかなく、元の場所・削除日時はごみ箱にしかない。
+	/// 指定の列が、現在地の一覧に掲げられているかどうかを返す。更新日時・作成日時・アクセス日時・種類は通常のフォルダーにしかなく、元の場所・削除日時はごみ箱にしかない。
 	/// </summary>
 	/// <param name="column">判定する列。</param>
 	/// <returns>掲げられているなら true。</returns>
@@ -1187,7 +1198,7 @@ public sealed partial class MainPage : Page
 	{
 		return column switch
 		{
-			FileSortColumn.Modified or FileSortColumn.Created or FileSortColumn.Accessed => !ViewModel.IsRecycleBin,
+			FileSortColumn.Modified or FileSortColumn.Created or FileSortColumn.Accessed or FileSortColumn.Type => !ViewModel.IsRecycleBin,
 			FileSortColumn.OriginalLocation or FileSortColumn.DeletedAt => ViewModel.IsRecycleBin,
 			_ => true,
 		};
@@ -1208,6 +1219,7 @@ public sealed partial class MainPage : Page
 		CreatedSortGlyph.Glyph = glyph;
 		AccessedSortGlyph.Glyph = glyph;
 		SizeSortGlyph.Glyph = glyph;
+		TypeSortGlyph.Glyph = glyph;
 
 		RecycleBinNameSortGlyph.Glyph = glyph;
 		OriginalLocationSortGlyph.Glyph = glyph;
@@ -1219,6 +1231,7 @@ public sealed partial class MainPage : Page
 		CreatedSortGlyph.Visibility = ViewModel.SortColumn == FileSortColumn.Created ? Visibility.Visible : Visibility.Collapsed;
 		AccessedSortGlyph.Visibility = ViewModel.SortColumn == FileSortColumn.Accessed ? Visibility.Visible : Visibility.Collapsed;
 		SizeSortGlyph.Visibility = ViewModel.SortColumn == FileSortColumn.Size ? Visibility.Visible : Visibility.Collapsed;
+		TypeSortGlyph.Visibility = ViewModel.SortColumn == FileSortColumn.Type ? Visibility.Visible : Visibility.Collapsed;
 
 		RecycleBinNameSortGlyph.Visibility = NameSortGlyph.Visibility;
 		OriginalLocationSortGlyph.Visibility = ViewModel.SortColumn == FileSortColumn.OriginalLocation ? Visibility.Visible : Visibility.Collapsed;
@@ -1241,6 +1254,9 @@ public sealed partial class MainPage : Page
 		SizeHeaderText.Text = ViewModel.SortColumn == FileSortColumn.Size
 			? (ViewModel.SortAscending ? Loc.Get("SortSizeAsc") : Loc.Get("SortSizeDesc"))
 			: Loc.Get("FilesHeaderSize/Text");
+		TypeHeaderText.Text = ViewModel.SortColumn == FileSortColumn.Type
+			? (ViewModel.SortAscending ? Loc.Get("SortTypeAsc") : Loc.Get("SortTypeDesc"))
+			: Loc.Get("FilesHeaderType/Text");
 
 		// ごみ箱の見出しにも同じ扱いを施す。名前とサイズは通常のフォルダーと同じ文言を使う。
 		RecycleBinNameHeaderText.Text = NameHeaderText.Text;
@@ -1265,6 +1281,7 @@ public sealed partial class MainPage : Page
 		FilesColumnMenuCreated.IsChecked = filesCreatedColumn.IsVisible;
 		FilesColumnMenuAccessed.IsChecked = filesAccessedColumn.IsVisible;
 		FilesColumnMenuSize.IsChecked = filesSizeColumn.IsVisible;
+		FilesColumnMenuType.IsChecked = filesTypeColumn.IsVisible;
 	}
 
 
@@ -1285,6 +1302,7 @@ public sealed partial class MainPage : Page
 			"modified" => filesModifiedColumn,
 			"created" => filesCreatedColumn,
 			"accessed" => filesAccessedColumn,
+			"type" => filesTypeColumn,
 			_ => filesSizeColumn,
 		};
 
@@ -1366,6 +1384,7 @@ public sealed partial class MainPage : Page
 			FilesCreated = filesCreatedColumn.IsVisible,
 			FilesAccessed = filesAccessedColumn.IsVisible,
 			FilesSize = filesSizeColumn.IsVisible,
+			FilesType = filesTypeColumn.IsVisible,
 			CommitSha = commitShaColumn.IsVisible,
 			RecycleBinOriginalLocation = recycleBinOriginalLocationColumn.IsVisible,
 			RecycleBinDeletedAt = recycleBinDeletedAtColumn.IsVisible,
@@ -1737,7 +1756,9 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		args.Data.RequestedOperation = DataPackageOperation.Copy;
+		// 宛先が移動・複製から選べるよう、許可の集合を AllowedOperations と RequestedOperation の両方へ掲げる。この環境では宛先の DragOver へ伝わる許可集合が Data.RequestedOperation の値を映すため、AllowedOperations だけでは宛先が移動を選べない。種別を一つに絞らず集合で掲げることで、種別の決定は宛先に委ねる。エクスプローラーへ落とせば、同じドライブは移動・別ドライブは複製というエクスプローラー自身の流儀で扱われる。
+		args.AllowedOperations = DataPackageOperation.Copy | DataPackageOperation.Move;
+		args.Data.RequestedOperation = DataPackageOperation.Copy | DataPackageOperation.Move;
 
 		// DragStarting は同期イベントで await できないため、実際の IStorageItem への解決は遅延プロバイダへ委ねる。
 		args.Data.SetDataProvider(StandardDataFormats.StorageItems, async request =>
@@ -1775,6 +1796,280 @@ public sealed partial class MainPage : Page
 				deferral.Complete();
 			}
 		});
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧の上をドラッグが通るときの受け入れ判定。受け入れられるのはフォルダー項目の真上だけで、そのときはドロップの種別(移動・複製)と宛先フォルダー名の説明をドラッグの見た目へ示す。ファイル項目・行間・空欄の上と、物を置けないごみ箱の表示中は受け入れない。
+	/// </summary>
+	private void FilesView_DragOver(object sender, Microsoft.UI.Xaml.DragEventArgs e)
+	{
+		e.AcceptedOperation = DataPackageOperation.None;
+		e.Handled = true;
+
+		if (ViewModel.IsRecycleBin || !e.DataView.Contains(StandardDataFormats.StorageItems))
+		{
+			return;
+		}
+
+		if (FindDropTargetFolder(e.GetPosition(FilesView)) is not FileSystemEntry target)
+		{
+			return;
+		}
+
+		// このウィンドウ発のドラッグでは持ち出し中の項目が判っているため、自分自身や持ち出し中のフォルダーの中への成り立たないドロップをこの時点で弾き、禁止のカーソルで示す。他所発のドラッグは中身を同期的には読めないため、ドロップ時に改めて確かめる。
+		if (itemDragInFlight && IsInvalidDropDestination(GetItemDragPaths(), target.FullPath))
+		{
+			return;
+		}
+
+		// 望みの種別が送り出し側の許可に無ければもう一方へ倒し、どちらも許されていなければ受け入れない。許可の外の種別を受け入れると None 扱いになり、見た目の説明と実動作が食い違うため、必ず許可の中から選ぶ。
+		var move = ShouldMoveOnDrop(e.Modifiers);
+		var operation = PickAllowedOperation(move, e.AllowedOperations);
+		if (operation == DataPackageOperation.None)
+		{
+			return;
+		}
+
+		e.AcceptedOperation = operation;
+		e.DragUIOverride.Caption = string.Format(Loc.Get(operation == DataPackageOperation.Move ? "DragDropMoveToFolder" : "DragDropCopyToFolder"), target.Name);
+	}
+
+
+
+
+	/// <summary>
+	/// フォルダー項目へのドロップを受けて、持ち込まれた項目をそのフォルダーへ移動または複製する。実体の操作はシェルに委ねられ、進捗の表示と衝突時の確認もシェルが受け持つ。操作のあとは現在地が読み直され、移動で現在地から出た項目は一覧から外れる。
+	/// </summary>
+	private async void FilesView_Drop(object sender, Microsoft.UI.Xaml.DragEventArgs e)
+	{
+		if (ViewModel.IsRecycleBin || FindDropTargetFolder(e.GetPosition(FilesView)) is not FileSystemEntry target)
+		{
+			return;
+		}
+
+		e.Handled = true;
+		var move = e.AcceptedOperation.HasFlag(DataPackageOperation.Move);
+
+		// このウィンドウ発のドラッグは、持ち出し中の項目のパスをそのまま使う。他所(エクスプローラーや別ウィンドウ)発のドラッグは StorageItems から取り出すが、その解決は非同期のため、済むまでドロップの完了を遅らせる。
+		List<string> paths;
+		if (itemDragInFlight)
+		{
+			paths = GetItemDragPaths();
+		}
+		else
+		{
+			var deferral = e.GetDeferral();
+			try
+			{
+				paths = await GetDroppedPathsAsync(e.DataView);
+			}
+			finally
+			{
+				deferral.Complete();
+			}
+		}
+
+		// 既に宛先フォルダーの直下にある項目は、移動しても居場所が変わらないため外す。
+		if (move)
+		{
+			paths = paths.Where(path => !IsAlreadyInFolder(path, target.FullPath)).ToList();
+		}
+
+		if (paths.Count == 0 || IsInvalidDropDestination(paths, target.FullPath))
+		{
+			return;
+		}
+
+		// 実体の操作はモーダルな進捗表示を伴い、ドロップイベントの中で回すとドラッグ元がドロップの完了を待ったまま塞がるため、イベントを抜けてから行う。
+		DispatcherQueue.TryEnqueue(async () => await ViewModel.DropIntoFolderAsync(paths, target.FullPath, move));
+	}
+
+
+
+
+	/// <summary>
+	/// 指定の位置にあるドロップ先になれるフォルダー項目を探す。ドラッグイベントの発生源は AllowDrop を持つファイル一覧そのものになり、ポインタ直下の項目を指さないため、実体化済みの項目コンテナを位置で当たり判定する。画面に見えているドロップ先は必ず実体化されている。
+	/// </summary>
+	/// <param name="position">ファイル一覧基準のポインタ位置。</param>
+	/// <returns>ドロップ先のフォルダー項目。ファイル項目・行間・空欄の上ならば null。</returns>
+	private FileSystemEntry? FindDropTargetFolder(Windows.Foundation.Point position)
+	{
+		if (FilesView.ItemsPanelRoot is not Panel panel)
+		{
+			return null;
+		}
+
+		foreach (var child in panel.Children)
+		{
+			if (child is ListViewItem { Content: FileSystemEntry entry } item)
+			{
+				var bounds = item.TransformToVisual(FilesView).TransformBounds(new Windows.Foundation.Rect(0, 0, item.ActualWidth, item.ActualHeight));
+				if (bounds.Contains(position))
+				{
+					return entry.IsDirectory ? entry : null;
+				}
+			}
+		}
+
+		return null;
+	}
+
+
+
+
+	/// <summary>
+	/// 望みの種別を、送り出し側が許した種別の集合の中から選ぶ。望みが許されていなければもう一方へ倒し、移動も複製も許されていなければ <see cref="DataPackageOperation.None"/> を返す。許可の情報を持たない(集合が空の)ドラッグは絞り込みようが無いため、望みの種別をそのまま返す。
+	/// </summary>
+	/// <param name="preferMove">移動を望むなら true、複製を望むなら false。</param>
+	/// <param name="allowed">送り出し側が許した種別の集合。</param>
+	/// <returns>受け入れる種別。</returns>
+	private static DataPackageOperation PickAllowedOperation(bool preferMove, DataPackageOperation allowed)
+	{
+		if (allowed == DataPackageOperation.None)
+		{
+			return preferMove ? DataPackageOperation.Move : DataPackageOperation.Copy;
+		}
+
+		var canMove = allowed.HasFlag(DataPackageOperation.Move);
+		var canCopy = allowed.HasFlag(DataPackageOperation.Copy);
+
+		if (preferMove ? canMove : canCopy)
+		{
+			return preferMove ? DataPackageOperation.Move : DataPackageOperation.Copy;
+		}
+
+		if (canMove)
+		{
+			return DataPackageOperation.Move;
+		}
+
+		if (canCopy)
+		{
+			return DataPackageOperation.Copy;
+		}
+
+		return DataPackageOperation.None;
+	}
+
+
+
+
+	/// <summary>
+	/// ドロップを移動として受けるか複製として受けるかを決める。Ctrl は複製、Shift は移動を強いる。修飾キーが無いときは、同じフォルダー内での整理が主となるこのウィンドウ発のドラッグは移動、持ち込み元の判らない他所発のドラッグは元を失わない安全側の複製とする。
+	/// </summary>
+	/// <param name="modifiers">ドラッグ中の修飾キーの状態。</param>
+	/// <returns>移動として受けるなら true。</returns>
+	private bool ShouldMoveOnDrop(DragDropModifiers modifiers)
+	{
+		if (modifiers.HasFlag(DragDropModifiers.Control))
+		{
+			return false;
+		}
+
+		if (modifiers.HasFlag(DragDropModifiers.Shift))
+		{
+			return true;
+		}
+
+		return itemDragInFlight;
+	}
+
+
+
+
+	/// <summary>
+	/// ドロップ先のフォルダーが、ドラッグ中の項目そのもの、またはドラッグ中のフォルダーの中かどうかを返す。そうした宛先への移動・複製は自分自身を自分の中へ入れることになり成り立たないため、受け入れの判定に用いる。パスの比較は末尾の区切り記号の有無と大文字小文字の違いを無視する。
+	/// </summary>
+	/// <param name="sourcePaths">ドラッグ中の項目のフルパスの一覧。</param>
+	/// <param name="destinationFolder">ドロップ先フォルダーのフルパス。</param>
+	/// <returns>成り立たない宛先なら true。</returns>
+	private static bool IsInvalidDropDestination(IReadOnlyList<string> sourcePaths, string destinationFolder)
+	{
+		var destination = TrimPathSeparators(destinationFolder);
+		foreach (var source in sourcePaths)
+		{
+			var trimmed = TrimPathSeparators(source);
+			if (destination.Equals(trimmed, StringComparison.OrdinalIgnoreCase)
+				|| destination.StartsWith(trimmed + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+
+
+
+	/// <summary>
+	/// 項目が指定のフォルダーの直下に既にあるかどうかを返す。パスの比較は末尾の区切り記号の有無と大文字小文字の違いを無視する。
+	/// </summary>
+	/// <param name="path">項目のフルパス。</param>
+	/// <param name="folder">フォルダーのフルパス。</param>
+	/// <returns>直下にあれば true。</returns>
+	private static bool IsAlreadyInFolder(string path, string folder)
+	{
+		var parent = Path.GetDirectoryName(TrimPathSeparators(path));
+		return parent is not null && string.Equals(TrimPathSeparators(parent), TrimPathSeparators(folder), StringComparison.OrdinalIgnoreCase);
+	}
+
+
+
+
+	/// <summary>
+	/// パスの末尾のディレクトリ区切り記号を取り除く。区切り記号の有無だけが違うパスどうしを同じものとして比べるために用いる。
+	/// </summary>
+	/// <param name="path">対象のパス。</param>
+	/// <returns>末尾の区切り記号を取り除いたパス。</returns>
+	private static string TrimPathSeparators(string path)
+	{
+		return path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+	}
+
+
+
+
+	/// <summary>
+	/// 進行中の項目ドラッグで持ち出している項目のフルパスの一覧を返す。
+	/// </summary>
+	/// <returns>持ち出している項目のフルパスの一覧。</returns>
+	private List<string> GetItemDragPaths()
+	{
+		return itemDragEntries.Select(entry => entry.FullPath).ToList();
+	}
+
+
+
+
+	/// <summary>
+	/// ドロップで持ち込まれた StorageItems から、実体のパスを取り出す。パスを持たない仮想項目(圧縮フォルダーの中身など)はファイルシステム上の操作の対象にできないため読み飛ばす。
+	/// </summary>
+	/// <param name="view">ドロップの内容。</param>
+	/// <returns>取り出したフルパスの一覧。取り出せなければ空。</returns>
+	private static async Task<List<string>> GetDroppedPathsAsync(DataPackageView view)
+	{
+		var paths = new List<string>();
+
+		try
+		{
+			foreach (var item in await view.GetStorageItemsAsync())
+			{
+				if (!string.IsNullOrEmpty(item.Path))
+				{
+					paths.Add(item.Path);
+				}
+			}
+		}
+		catch (Exception)
+		{
+			// 供給側の都合で中身を取り出せなかったドロップは、受け取れる物が無かったものとして扱う。
+		}
+
+		return paths;
 	}
 
 
@@ -1886,7 +2181,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// 変更ファイルの行が右クリック(またはメニューキー・長押し)されたとき、コンテキストメニューを出す。作業ツリーを表示中で選択に該当する操作があるときはステージ・ステージ解除を並べ、その下に右クリックした行の差分を外部の比較アプリで開く項目を常に並べる。右クリックした行が選択に含まれていなければ、その行だけの選択に切り替えてから対象を決める。ステージ系のコマンドは選択のうち該当する側の項目にだけ働くため、文言にはその側の選択件数を示す。
+	/// 変更ファイルの行が右クリック(またはメニューキー・長押し)されたとき、コンテキストメニューを出す。作業ツリーを表示中で選択に該当する操作があるときはステージ・ステージ解除を並べ、その下に右クリックした行の差分を外部の比較アプリで開く項目を常に並べ、さらにその下へファイルそのものへの操作(開く・エクスプローラーで開く・パスとファイル名のコピー)を並べる。右クリックした行が選択に含まれていなければ、その行だけの選択に切り替えてから対象を決める。ステージ系のコマンドは選択のうち該当する側の項目にだけ働くため、文言にはその側の選択件数を示す。
 	/// </summary>
 	private void DiffFileRow_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
 	{
@@ -1941,6 +2236,35 @@ public sealed partial class MainPage : Page
 		}
 
 		flyout.Items.Add(diffMenu);
+
+		// ファイルそのものへの操作。文言はファイル一覧の右クリックメニューと同じリソースを引いて揃える。「開く」「エクスプローラーで開く」は右クリックした行 1 件が対象で、削除済みなどでディスクに実体が無い行では押せなくする。パスとファイル名のコピーは実体が無くても意味を持つため常に押せ、選択中の全項目を改行区切りでコピーする。
+		flyout.Items.Add(new MenuFlyoutSeparator());
+
+		var fullPath = ViewModel.GetWorkingTreeFullPath(target);
+		bool fileExists = fullPath is not null && File.Exists(fullPath);
+
+		var open = new MenuFlyoutItem { Text = Loc.Get("MenuOpenBar/Label"), Icon = new FontIcon { Glyph = ((char)0xE8E5).ToString() }, IsEnabled = fileExists };
+		open.Click += (_, _) => OpenWithDefaultApp(fullPath!);
+		if (fileExists)
+		{
+			// ファイル一覧の「開く」と同じく、開く相手の既定のアプリのアイコンとアプリ名のツールチップを掲げる。
+			ApplyDefaultApp(open, fullPath!);
+		}
+
+		flyout.Items.Add(open);
+
+		var reveal = new MenuFlyoutItem { Text = Loc.Get("MenuOpenInExplorerBar/Label"), Icon = new FontIcon { Glyph = ((char)0xE838).ToString() }, IsEnabled = fileExists };
+		reveal.Click += (_, _) => RevealInExplorer(fullPath!);
+		ApplyAppIcon(reveal, ExplorerIconReference);
+		flyout.Items.Add(reveal);
+
+		var copyPath = new MenuFlyoutItem { Text = Loc.Get("MenuCopyPathBar/Label"), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+		copyPath.Click += (_, _) => CopyPath(string.Join(Environment.NewLine, entries.Select(entry => ViewModel.GetWorkingTreeFullPath(entry)).OfType<string>()));
+		flyout.Items.Add(copyPath);
+
+		var copyName = new MenuFlyoutItem { Text = Loc.Get("MenuCopyFileNameBar/Label"), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+		copyName.Click += (_, _) => CopyPath(string.Join(Environment.NewLine, entries.Select(entry => Path.GetFileName(entry.Path))));
+		flyout.Items.Add(copyName);
 
 		args.Handled = true;
 		var options = new FlyoutShowOptions();
@@ -3354,6 +3678,33 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 「開く」のメニュー項目に、その対象を開く既定のアプリのアイコンとアプリ名のツールチップを与える。アプリの解決はシェルへの問い合わせを伴うため、メニューを開く手を止めずに済むよう、掲げるのは解決が届いてからにし、届くまでは置き石のグリフのままにする。項目はメニューを開くたびに作り直されるため、解決を待つ間にメニューが開き直されても掲げ先を取り違えることはない。
+	/// </summary>
+	/// <param name="item">「開く」の項目。</param>
+	/// <param name="fullPath">開く対象のファイルのフルパス。</param>
+	private async void ApplyDefaultApp(MenuFlyoutItem item, string fullPath)
+	{
+		var app = await defaultApps.GetAsync(fullPath);
+		if (app is null)
+		{
+			return;
+		}
+
+		if (app.Icon is not null)
+		{
+			item.Icon = new ImageIcon { Source = app.Icon, Width = MenuIconSize, Height = MenuIconSize };
+		}
+
+		if (app.DisplayName is not null)
+		{
+			ToolTipService.SetToolTip(item, string.Format(Loc.Get("OpenWithAppTooltip"), app.DisplayName));
+		}
+	}
+
+
+
+
+	/// <summary>
 	/// ツールバーのボタンに、その開き先アプリ自身のアイコンを掲げる。アイコンは実行ファイル等から取り出すため、引けてから置き石のグリフと入れ替え、引けなければグリフのままにする。
 	/// </summary>
 	/// <param name="glyph">置き石として掲げているグリフ。</param>
@@ -3412,6 +3763,20 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 指定の文字列をクリップボードへコピーする。
+	/// </summary>
+	/// <param name="text">コピーする文字列。</param>
+	private static void CopyText(string text)
+	{
+		var package = new DataPackage();
+		package.SetText(text);
+		Clipboard.SetContent(package);
+	}
+
+
+
+
+	/// <summary>
 	/// 指定フォルダーのフルパスをクリップボードへコピーする。
 	/// </summary>
 	/// <param name="path">コピーするフルパス。</param>
@@ -3422,9 +3787,7 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		var package = new DataPackage();
-		package.SetText(path);
-		Clipboard.SetContent(package);
+		CopyText(path);
 	}
 
 
@@ -3683,7 +4046,7 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// コミット行が右クリック(またはメニューキー・長押し)されたとき、そのコミットへの参照操作(ブランチ・タグ)のメニューを出す。参照を付けられない行(スタッシュ等)では何も出さない。右クリックした行は選び直し、メニューが働きかける先と右のペインが示す詳細を揃える。既にタグが付いているコミットでは、削除の入口も併せて並べる。
+	/// コミット行が右クリック(またはメニューキー・長押し)されたとき、そのコミットへの参照操作(ブランチ・タグ)のメニューを出す。参照を付けられない行(スタッシュ等)では何も出さない。右クリックした行は選び直し、メニューが働きかける先と右のペインが示す詳細を揃える。既にタグが付いているコミットでは、タグ名のコピーと削除の入口も併せて並べる。
 	/// </summary>
 	private void CommitRow_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
 	{
@@ -3695,7 +4058,7 @@ public sealed partial class MainPage : Page
 		CommitsView.SelectedItem = commit;
 
 		var flyout = new MenuFlyout();
-		AddCommitRefMenuItems(flyout, commit);
+		AddCommitRefMenuItems(flyout, commit, true);
 		ShowContextMenu(flyout, element, args);
 	}
 
@@ -3703,31 +4066,36 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// コミットログのブランチの札が右クリック(またはメニューキー・長押し)されたとき、その枝への切り替えを先頭に据えたメニューを出す。札は行の一部でもあるため、切り替えに続けて行と同じ項目も並べ、札を狙って押した人がコミットへの操作を取り逃がさないようにする。切り替え先として認めるのはローカルブランチだけで、リモート追跡枝は切り替えると detached HEAD になるため、今いる枝(HEAD)は切り替える先が無いため、いずれも何もせずに行のメニューへ委ねる。
+	/// コミットログのブランチの札が右クリック(またはメニューキー・長押し)されたとき、その枝への切り替えとブランチ名のコピーを先頭に据えたメニューを出す。切り替え先として認めるのはローカルブランチだけで、リモート追跡枝は切り替えると detached HEAD になり、今いる枝(HEAD)は切り替える先が無いため、いずれも切り替えの項目を出さずコピーから始める。札は行の一部でもあるため、続けて行と同じ項目も並べ、札を狙って押した人がコミットへの操作を取り逃がさないようにする。
 	/// </summary>
 	private void BranchPill_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
 	{
-		if (sender is not FrameworkElement element || element.DataContext is not BranchRef branch || branch.IsRemote || branch.IsHead)
+		if (sender is not FrameworkElement element || element.DataContext is not BranchRef branch)
 		{
 			return;
 		}
-
-		// 札は枝の情報しか持たないため、載っているコミットは行から辿る。
-		if (FindAncestorDataContext<CommitInfo>(element) is not CommitInfo commit || !ViewModel.CanAddRef(commit))
-		{
-			return;
-		}
-
-		CommitsView.SelectedItem = commit;
 
 		var flyout = new MenuFlyout();
 
-		var switchItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuSwitchBranchNamed"), branch.Name), Icon = new FontIcon { Glyph = ((char)0xE8AB).ToString() } };
-		switchItem.Click += async (_, _) => await ViewModel.SwitchBranchAsync(branch.Name);
-		flyout.Items.Add(switchItem);
-		flyout.Items.Add(new MenuFlyoutSeparator());
+		if (!branch.IsRemote && !branch.IsHead)
+		{
+			var switchItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuSwitchBranchNamed"), branch.Name), Icon = new FontIcon { Glyph = ((char)0xE8AB).ToString() } };
+			switchItem.Click += async (_, _) => await ViewModel.SwitchBranchAsync(branch.Name);
+			flyout.Items.Add(switchItem);
+		}
 
-		AddCommitRefMenuItems(flyout, commit);
+		var copyItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuCopyBranchNameNamed"), branch.Name), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+		copyItem.Click += (_, _) => CopyText(branch.Name);
+		flyout.Items.Add(copyItem);
+
+		// 札は枝の情報しか持たないため、載っているコミットは行から辿る。参照を付けられないコミットでは、行と同じ項目を並べずコピーまでのメニューに留める。
+		if (FindAncestorDataContext<CommitInfo>(element) is CommitInfo commit && ViewModel.CanAddRef(commit))
+		{
+			CommitsView.SelectedItem = commit;
+			flyout.Items.Add(new MenuFlyoutSeparator());
+			AddCommitRefMenuItems(flyout, commit, true);
+		}
+
 		ShowContextMenu(flyout, element, args);
 	}
 
@@ -3735,11 +4103,42 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// コミットへの参照操作(ブランチを作る・タグを付ける・タグを消す)の項目を、渡したメニューへ並べる。コミット行と、その行に載るブランチの札の双方が同じ顔ぶれを出せるよう、組み立てを一箇所に集める。既にタグが付いているコミットでは、削除の入口も併せて並べる。
+	/// コミットログのタグの札が右クリック(またはメニューキー・長押し)されたとき、そのタグ名のコピーを先頭に据えたメニューを出す。札は行の一部でもあるため、続けて行と同じ項目も並べるが、押した札のコピーと重ねて出さないよう、行の側のタグ名のコピーの項目は省く。
+	/// </summary>
+	private void TagPill_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+	{
+		if (sender is not FrameworkElement element || element.DataContext is not TagRef tag)
+		{
+			return;
+		}
+
+		var flyout = new MenuFlyout();
+
+		var copyItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuCopyTagNameNamed"), tag.Name), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+		copyItem.Click += (_, _) => CopyText(tag.Name);
+		flyout.Items.Add(copyItem);
+
+		// 札はタグの情報しか持たないため、載っているコミットは行から辿る。参照を付けられないコミットでは、行と同じ項目を並べずコピーまでのメニューに留める。
+		if (FindAncestorDataContext<CommitInfo>(element) is CommitInfo commit && ViewModel.CanAddRef(commit))
+		{
+			CommitsView.SelectedItem = commit;
+			flyout.Items.Add(new MenuFlyoutSeparator());
+			AddCommitRefMenuItems(flyout, commit, false);
+		}
+
+		ShowContextMenu(flyout, element, args);
+	}
+
+
+
+
+	/// <summary>
+	/// コミットへの参照操作(ブランチを作る・タグを付ける・タグ名をコピー・タグを消す)の項目を、渡したメニューへ並べる。コミット行と、その行に載るブランチやタグの札が同じ顔ぶれを出せるよう、組み立てを一箇所に集める。既にタグが付いているコミットでは、タグ名のコピーと削除の入口も併せて並べる。
 	/// </summary>
 	/// <param name="flyout">項目を並べる先のメニュー。</param>
 	/// <param name="commit">操作の対象となるコミット。</param>
-	private void AddCommitRefMenuItems(MenuFlyout flyout, CommitInfo commit)
+	/// <param name="includeTagNameCopy">タグ名のコピーの項目を並べるかどうか。呼び出し元が自前でタグ名のコピーの入口を持つ(タグの札のメニュー)ときは偽にして重複を避ける。</param>
+	private void AddCommitRefMenuItems(MenuFlyout flyout, CommitInfo commit, bool includeTagNameCopy)
 	{
 		var createBranch = new MenuFlyoutItem { Text = Loc.Get("MenuCreateBranch"), Icon = (IconElement)((DataTemplate)Resources["MenuBranchIconTemplate"]).LoadContent() };
 		createBranch.Click += async (_, _) => await ShowBranchDialogAsync(commit);
@@ -3749,6 +4148,31 @@ public sealed partial class MainPage : Page
 		var create = new MenuFlyoutItem { Text = Loc.Get("MenuCreateTag"), Icon = new FontIcon { Glyph = ((char)0xE8EC).ToString() } };
 		create.Click += async (_, _) => await ShowTagDialogAsync(commit);
 		flyout.Items.Add(create);
+
+		if (includeTagNameCopy)
+		{
+			if (commit.Tags.Count == 1)
+			{
+				// タグが 1 件だけなら、その名前を項目に掲げて一手でコピーできるようにする。
+				var only = commit.Tags[0];
+				var copy = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuCopyTagNameNamed"), only.Name), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+				copy.Click += (_, _) => CopyText(only.Name);
+				flyout.Items.Add(copy);
+			}
+			else if (commit.Tags.Count > 1)
+			{
+				// 複数のタグが同じコミットを指しているときは、どれをコピーするかを選ばせる。
+				var copy = new MenuFlyoutSubItem { Text = Loc.Get("MenuCopyTagName"), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+				foreach (var tag in commit.Tags)
+				{
+					var item = new MenuFlyoutItem { Text = tag.Name };
+					item.Click += (_, _) => CopyText(tag.Name);
+					copy.Items.Add(item);
+				}
+
+				flyout.Items.Add(copy);
+			}
+		}
 
 		if (commit.Tags.Count == 1)
 		{
@@ -3929,11 +4353,18 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// タグダイアログの見た目と確定の可否を、今の入力に合わせる。軽量タグは注釈を記録できないため、選ばれている間は注釈欄を畳んで、書いても残らないという食い違いを起こさせない。注釈は省いてよく、空のまま注釈付きタグを作れば、貼った人と日時だけを刻む(git tag -a -m "" と同じ)。名前の無いタグと、既にある名前のタグは作れないため、そのどちらでもなくなるまで確定させない。重なりは打ち込んだ端から示し、押してから失敗に気づかせない。
+	/// タグダイアログの見た目と確定の可否を、今の入力に合わせる。軽量タグは注釈も署名も記録できないため、選ばれている間は注釈欄とタグの作者の表示を畳んで、書いても残らないという食い違いを起こさせない。注釈付きタグでは署名に使われる身元を掲げ、未設定のときは付ける前にその旨を示す。注釈は省いてよく、空のまま注釈付きタグを作れば、貼った人と日時だけを刻む(git tag -a -m "" と同じ)。名前の無いタグと、既にある名前のタグは作れないため、そのどちらでもなくなるまで確定させない。重なりは打ち込んだ端から示し、押してから失敗に気づかせない。
 	/// </summary>
 	private void SyncTagDialogState()
 	{
-		TagMessageBox.Visibility = TagLightweightCheck.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+		bool annotated = TagLightweightCheck.IsChecked != true;
+		TagMessageBox.Visibility = annotated ? Visibility.Visible : Visibility.Collapsed;
+
+		// 身元を読めたときはその人を、読めなかったときは未設定の警告を、どちらか一方だけ出す。
+		TagIdentityNotice.Text = ViewModel.TagIdentityText;
+		TagIdentityNotice.Visibility = annotated && TagIdentityNotice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+		TagIdentityMissingNotice.Text = ViewModel.TagIdentityMissingText;
+		TagIdentityMissingNotice.Visibility = annotated && TagIdentityMissingNotice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
 		var name = TagNameBox.Text.Trim();
 		bool duplicate = name.Length > 0 && existingTagNames.Contains(name);

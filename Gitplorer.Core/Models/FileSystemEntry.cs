@@ -38,6 +38,12 @@ public partial class FileSystemEntry : FileSystemEntryBase
 	public partial DateTime Accessed { get; set; }
 
 	/// <summary>
+	/// OS がこの項目の種類に付けている表示名。一覧の種類列に表示する。改名で拡張子が変われば差し替わる。
+	/// </summary>
+	[ObservableProperty]
+	public partial string TypeText { get; set; }
+
+	/// <summary>
 	/// <see cref="Modified"/> を一覧に表示するための文字列。
 	/// </summary>
 	public string ModifiedText => Modified.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
@@ -71,13 +77,15 @@ public partial class FileSystemEntry : FileSystemEntryBase
 	/// <param name="created">作成日時(ローカル時刻)。</param>
 	/// <param name="accessed">最終アクセス日時(ローカル時刻)。</param>
 	/// <param name="size">ファイルのサイズ(バイト)。フォルダーでは 0 を渡す。</param>
+	/// <param name="typeText">OS がこの項目の種類に付けている表示名。</param>
 	/// <param name="isHidden">隠し属性が付いているなら true。</param>
-	public FileSystemEntry(string name, string fullPath, bool isDirectory, DateTime modified, DateTime created, DateTime accessed, long size, bool isHidden)
+	public FileSystemEntry(string name, string fullPath, bool isDirectory, DateTime modified, DateTime created, DateTime accessed, long size, string typeText, bool isHidden)
 		: base(name, fullPath, isDirectory, size)
 	{
 		Modified = modified;
 		Created = created;
 		Accessed = accessed;
+		TypeText = typeText;
 		IsHidden = isHidden;
 	}
 }

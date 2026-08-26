@@ -378,6 +378,12 @@
 	<data name="MenuDeleteTag" xml:space="preserve">
 		<value>Delete tag</value>
 	</data>
+	<data name="MenuCopyTagNameNamed" xml:space="preserve">
+		<value>Copy tag name {0}</value>
+	</data>
+	<data name="MenuCopyTagName" xml:space="preserve">
+		<value>Copy tag name</value>
+	</data>
 	<data name="DeleteTagDialogTitle" xml:space="preserve">
 		<value>Delete tag</value>
 	</data>
@@ -389,6 +395,9 @@
 	</data>
 	<data name="MenuSwitchBranchNamed" xml:space="preserve">
 		<value>Switch to {0}</value>
+	</data>
+	<data name="MenuCopyBranchNameNamed" xml:space="preserve">
+		<value>Copy branch name {0}</value>
 	</data>
 
 	<!-- File list toolbar and column headers -->
@@ -424,6 +433,9 @@
 	</data>
 	<data name="FilesHeaderSize.Text" xml:space="preserve">
 		<value>Size</value>
+	</data>
+	<data name="FilesHeaderType.Text" xml:space="preserve">
+		<value>Type</value>
 	</data>
 	<data name="FilesHeaderOriginalLocation.Text" xml:space="preserve">
 		<value>Original location</value>
@@ -462,6 +474,12 @@
 	</data>
 	<data name="SortSizeDesc" xml:space="preserve">
 		<value>Size (largest first)</value>
+	</data>
+	<data name="SortTypeAsc" xml:space="preserve">
+		<value>Type (A→Z)</value>
+	</data>
+	<data name="SortTypeDesc" xml:space="preserve">
+		<value>Type (Z→A)</value>
 	</data>
 	<data name="SortOriginalLocationAsc" xml:space="preserve">
 		<value>Original location (A→Z)</value>
@@ -706,5 +724,13 @@
 	</data>
 	<data name="DiffOpenFailed" xml:space="preserve">
 		<value>Couldn't open the diff with {0}.</value>
+	</data>
+
+	<!-- Drag and drop (built in code) -->
+	<data name="DragDropMoveToFolder" xml:space="preserve">
+		<value>Move to {0}</value>
+	</data>
+	<data name="DragDropCopyToFolder" xml:space="preserve">
+		<value>Copy to {0}</value>
 	</data>
 </root>

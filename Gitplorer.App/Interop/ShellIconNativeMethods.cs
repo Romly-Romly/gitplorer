@@ -17,6 +17,9 @@ internal static partial class ShellIconNativeMethods
 	/// <summary>シェルが項目に見せている表示名を取得する。OS の表示言語に沿った名前が返るため、既知フォルダーではフォルダー名そのもの(英語)ではなくローカライズされた名前になる。</summary>
 	public const uint SHGFI_DISPLAYNAME = 0x00000200;
 
+	/// <summary>シェルが項目の種類に付けている表示名(「テキスト ドキュメント」等)を取得する。OS の表示言語に沿った名前が返る。</summary>
+	public const uint SHGFI_TYPENAME = 0x00000400;
+
 	/// <summary>小アイコン(システムの小アイコン寸法。画面の拡大率に応じて 16px より大きくなる)を取得する。</summary>
 	public const uint SHGFI_SMALLICON = 0x00000001;
 
