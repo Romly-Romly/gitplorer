@@ -20,7 +20,7 @@
     <!-- 既定(フォールバック)の表示言語。非パッケージアプリには Package.appxmanifest の宣言が効かないため、このプロパティで宣言する。OS の表示言語に対応する resw が無いときと、選択した言語に欠けた文字列があるときの最終フォールバックに使う。Strings\en\Resources.resw を必ず完備しておく。 -->
     <DefaultLanguage>en</DefaultLanguage>
     <!-- アプリのバージョン。配布用インストーラーを生成する _tools/Publish.ps1 がここを唯一の出所として読み取り、インストーラー名に反映する。 -->
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

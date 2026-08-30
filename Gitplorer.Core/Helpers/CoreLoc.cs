@@ -39,6 +39,25 @@ public static class CoreLoc
 
 
 	/// <summary>
+	/// 指定したキーの英語の文字列を、現在の表示言語に依らず返す。中立リソース(Strings.resx)は英語のため、言語を問わない引き当てを頼めばそのまま英語が返る。表示言語の名前に英語の名前を併記し、英語での検索を効かせるために用いる。
+	/// </summary>
+	/// <param name="key">resx のキー。</param>
+	/// <returns>英語での文字列。キーが見つからないときは、欠落に気付けるようキーそのものを返す。</returns>
+	public static string GetEnglish(string key)
+	{
+		return resourceManager.GetString(key, CultureInfo.InvariantCulture) ?? key;
+	}
+
+
+
+
+
+
+
+
+
+
+	/// <summary>
 	/// 指定したキーの文字列を書式として、引数を埋め込んだ文字列を返す。
 	/// </summary>
 	/// <param name="key">resx のキー。値は複合書式("{0}" 等)を含む。</param>

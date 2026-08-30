@@ -2,6 +2,17 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.8.0 — 2026/08/30
+
+### Added
+
+- Added a command palette. Open it with Ctrl+Shift+P to run favorites and various commands.
+- Added "Copy commit ID" to the commit log context menu.
+
+### Changed
+
+- Other minor fixes.
+
 ## 0.7.0 — 2026/08/27
 
 ### Added

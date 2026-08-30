@@ -212,6 +212,91 @@
 		<value>Remotes</value>
 	</data>
 
+	<!-- コマンドパレットのグループ見出し -->
+	<data name="PaletteGroupCommands" xml:space="preserve">
+		<value>Commands</value>
+	</data>
+	<data name="PaletteGroupFavorites" xml:space="preserve">
+		<value>Favorites</value>
+	</data>
+
+	<!-- コマンドパレットに並ぶコマンドの名前。パレットは各コマンドの名前を、表示言語と英語の両方で同時に必要とする。ガワ側のリソース(resw)はアプリが表示言語を定めると他の言語を引けなくなるため、中立リソースが英語であるこちらへ置き、表示言語の値と中立の値をそれぞれ引く。 -->
+	<data name="PaletteShowLog" xml:space="preserve">
+		<value>Show commit log</value>
+	</data>
+	<data name="PaletteShowFiles" xml:space="preserve">
+		<value>Show file list</value>
+	</data>
+	<data name="PaletteShowSplit" xml:space="preserve">
+		<value>Show split view</value>
+	</data>
+	<data name="PaletteViewDetails" xml:space="preserve">
+		<value>Switch to details view</value>
+	</data>
+	<data name="PaletteViewThumbnails" xml:space="preserve">
+		<value>Switch to thumbnails view</value>
+	</data>
+	<data name="PaletteToggleSidebar" xml:space="preserve">
+		<value>Toggle sidebar</value>
+	</data>
+	<data name="PaletteSidebarTree" xml:space="preserve">
+		<value>Show folder tree in sidebar</value>
+	</data>
+	<data name="PaletteSidebarFavorites" xml:space="preserve">
+		<value>Show favorites in sidebar</value>
+	</data>
+	<data name="PaletteSidebarHistory" xml:space="preserve">
+		<value>Show history in sidebar</value>
+	</data>
+	<data name="PaletteSidebarPlaces" xml:space="preserve">
+		<value>Show places in sidebar</value>
+	</data>
+	<data name="PaletteToggleHiddenFiles" xml:space="preserve">
+		<value>Toggle hidden files</value>
+	</data>
+	<data name="PaletteGoBack" xml:space="preserve">
+		<value>Go back</value>
+	</data>
+	<data name="PaletteGoForward" xml:space="preserve">
+		<value>Go forward</value>
+	</data>
+	<data name="PaletteGoUp" xml:space="preserve">
+		<value>Go to parent folder</value>
+	</data>
+	<data name="PaletteRefresh" xml:space="preserve">
+		<value>Reload current folder</value>
+	</data>
+	<data name="PaletteCopyCurrentPath" xml:space="preserve">
+		<value>Copy path of current folder</value>
+	</data>
+	<data name="PaletteCopyCurrentFolderName" xml:space="preserve">
+		<value>Copy name of current folder</value>
+	</data>
+	<data name="PaletteAddFavorite" xml:space="preserve">
+		<value>Add current folder to favorites</value>
+	</data>
+	<data name="PaletteRemoveFavorite" xml:space="preserve">
+		<value>Remove current folder from favorites</value>
+	</data>
+	<data name="PaletteOpenSettings" xml:space="preserve">
+		<value>Open settings</value>
+	</data>
+	<data name="PaletteOpenInNewWindow" xml:space="preserve">
+		<value>Open in new window</value>
+	</data>
+	<data name="PaletteOpenInExplorer" xml:space="preserve">
+		<value>Open in Explorer</value>
+	</data>
+	<data name="PaletteOpenInTerminal" xml:space="preserve">
+		<value>Open in Terminal</value>
+	</data>
+	<data name="PaletteOpenInApp" xml:space="preserve">
+		<value>Open in {0}</value>
+	</data>
+	<data name="PaletteAppNotInstalled" xml:space="preserve">
+		<value>{0} (not installed)</value>
+	</data>
+
 	<!-- サブモジュール・リモートの補足 -->
 	<data name="SubmoduleCheckedOut" xml:space="preserve">
 		<value>Checked out: {0}</value>

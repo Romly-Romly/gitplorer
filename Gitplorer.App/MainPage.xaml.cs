@@ -402,6 +402,9 @@ public sealed partial class MainPage : Page
 		ViewModel = services.GetRequiredService<ShellViewModel>();
 		defaultApps = services.GetRequiredService<DefaultAppCache>();
 		externalApps = services.GetRequiredService<IExternalAppLauncher>();
+
+		// コマンドパレットの ViewModel も、XAML の束縛が初期化される InitializeComponent より前に用意する。束縛はここで解決した実体を捉えるため、後から差し替えても反映されない。
+		Palette = services.GetRequiredService<CommandPaletteViewModel>();
 		InitializeComponent();
 
 		// 外部アプリのアイコンは実行ファイルから取り出すため、メニューを開いた瞬間には間に合わない。掲げる顔ぶれは起動時に定まっているため、ここで先に引いて貯めておき、メニューを開く時点では貯蔵からすぐに掲げられるようにする。
@@ -465,6 +468,13 @@ public sealed partial class MainPage : Page
 		// 関連リポジトリピッカーの一覧も同じ要領でグループ付きのビューへ変換して結線する。RelatedGroups は同一インスタンスを保ったまま中身を入れ替えるため、以降の更新はこのビューへ自動で反映される。
 		RelatedSource.Source = ViewModel.RelatedGroups;
 		RelatedReposView.ItemsSource = RelatedSource.View;
+
+		// コマンドパレットの一覧も同じ要領でグループ付きのビューへ変換して結線する。Groups は同一インスタンスを保ったまま中身を入れ替えるため、以降の更新はこのビューへ自動で反映される。
+		PaletteSource.Source = Palette.Groups;
+		CommandPaletteView.ItemsSource = PaletteSource.View;
+
+		// パレットに載せる項目の供給元を登録する。顔ぶれは開くたびに供給元から組み直されるため、ここでは登録だけを行う。
+		RegisterPaletteCommands();
 
 		// お気に入りツリーは TreeViewNode の木をコードで組んで RootNodes へ渡す。展開状態をノード自身が持ち、一括展開・折り畳みが行部品の生成タイミングに左右されないようにするため。ViewModel 側の森が組み直されるたびにノード木も組み直すよう購読し、すでに揃っている分はここで一度組んでおく。
 		ViewModel.FavoriteTree.CollectionChanged += FavoriteTree_CollectionChanged;
@@ -4013,9 +4023,7 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		var package = new DataPackage();
-		package.SetText(detail.Sha);
-		Clipboard.SetContent(package);
+		CopyText(detail.Sha);
 	}
 
 
@@ -4046,20 +4054,58 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
-	/// コミット行が右クリック(またはメニューキー・長押し)されたとき、そのコミットへの参照操作(ブランチ・タグ)のメニューを出す。参照を付けられない行(スタッシュ等)では何も出さない。右クリックした行は選び直し、メニューが働きかける先と右のペインが示す詳細を揃える。既にタグが付いているコミットでは、タグ名のコピーと削除の入口も併せて並べる。
+	/// コミットログの右クリックメニューの項目を、操作の性質ごとに分けて持つ入れ物。区切り線はこのまとまりの境目にだけ入れ、まとまりの中には入れない。項目の数ではなく性質で切ることで、タグの有無のような項目数の増減で区切りの意味が変わらないようにする。
+	/// </summary>
+	private sealed class CommitMenuGroups
+	{
+		/// <summary>
+		/// 今いる場所を移す操作。ブランチの切り替え。
+		/// </summary>
+		public List<MenuFlyoutItemBase> Switch { get; } = [];
+
+		/// <summary>
+		/// クリップボードへ写すだけで、リポジトリを変えない操作。
+		/// </summary>
+		public List<MenuFlyoutItemBase> Copy { get; } = [];
+
+		/// <summary>
+		/// 参照を増やす操作。ブランチを作る・タグを付ける。
+		/// </summary>
+		public List<MenuFlyoutItemBase> Create { get; } = [];
+
+		/// <summary>
+		/// 参照を消す操作。誤って押すと取り返しがつかないため、他の操作から離して最後に置く。
+		/// </summary>
+		public List<MenuFlyoutItemBase> Delete { get; } = [];
+	}
+
+
+
+
+	/// <summary>
+	/// コミット行が右クリック(またはメニューキー・長押し)されたとき、コミット ID のコピーと、そのコミットへの参照操作(ブランチ・タグ)のメニューを出す。参照を付けられない行(スタッシュ等)では参照操作の項目を省き、どのコミットでも成り立つコミット ID のコピーだけを出す。右クリックした行は選び直し、メニューが働きかける先と右のペインが示す詳細を揃える。既にタグが付いているコミットでは、タグ名のコピーと削除の入口も併せて並べる。
 	/// </summary>
 	private void CommitRow_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
 	{
-		if (sender is not FrameworkElement element || element.DataContext is not CommitInfo commit || !ViewModel.CanAddRef(commit))
+		if (sender is not FrameworkElement element || element.DataContext is not CommitInfo commit)
 		{
 			return;
 		}
 
 		CommitsView.SelectedItem = commit;
 
-		var flyout = new MenuFlyout();
-		AddCommitRefMenuItems(flyout, commit, true);
-		ShowContextMenu(flyout, element, args);
+		var groups = new CommitMenuGroups();
+
+		if (ViewModel.CanAddRef(commit))
+		{
+			AddCommitRefMenuItems(groups, commit, true);
+		}
+		else
+		{
+			groups.Copy.Add(CreateCopyCommitIdMenuItem(commit));
+		}
+
+		ShowGroupedContextMenu(groups, element, args);
 	}
 
 
@@ -4075,28 +4121,27 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		var flyout = new MenuFlyout();
+		var groups = new CommitMenuGroups();
 
 		if (!branch.IsRemote && !branch.IsHead)
 		{
 			var switchItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuSwitchBranchNamed"), branch.Name), Icon = new FontIcon { Glyph = ((char)0xE8AB).ToString() } };
 			switchItem.Click += async (_, _) => await ViewModel.SwitchBranchAsync(branch.Name);
-			flyout.Items.Add(switchItem);
+			groups.Switch.Add(switchItem);
 		}
 
 		var copyItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuCopyBranchNameNamed"), branch.Name), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
 		copyItem.Click += (_, _) => CopyText(branch.Name);
-		flyout.Items.Add(copyItem);
+		groups.Copy.Add(copyItem);
 
-		// 札は枝の情報しか持たないため、載っているコミットは行から辿る。参照を付けられないコミットでは、行と同じ項目を並べずコピーまでのメニューに留める。
+		// 札は枝の情報しか持たないため、載っているコミットは行から辿る。参照を付けられないコミットでは、行と同じ項目を並べずブランチ名のコピーまでのメニューに留める。
 		if (FindAncestorDataContext<CommitInfo>(element) is CommitInfo commit && ViewModel.CanAddRef(commit))
 		{
 			CommitsView.SelectedItem = commit;
-			flyout.Items.Add(new MenuFlyoutSeparator());
-			AddCommitRefMenuItems(flyout, commit, true);
+			AddCommitRefMenuItems(groups, commit, true);
 		}
 
-		ShowContextMenu(flyout, element, args);
+		ShowGroupedContextMenu(groups, element, args);
 	}
 
 
@@ -4112,42 +4157,49 @@ public sealed partial class MainPage : Page
 			return;
 		}
 
-		var flyout = new MenuFlyout();
+		var groups = new CommitMenuGroups();
 
 		var copyItem = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuCopyTagNameNamed"), tag.Name), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
 		copyItem.Click += (_, _) => CopyText(tag.Name);
-		flyout.Items.Add(copyItem);
+		groups.Copy.Add(copyItem);
 
-		// 札はタグの情報しか持たないため、載っているコミットは行から辿る。参照を付けられないコミットでは、行と同じ項目を並べずコピーまでのメニューに留める。
+		// 札はタグの情報しか持たないため、載っているコミットは行から辿る。参照を付けられないコミットでは、行と同じ項目を並べずタグ名のコピーまでのメニューに留める。
 		if (FindAncestorDataContext<CommitInfo>(element) is CommitInfo commit && ViewModel.CanAddRef(commit))
 		{
 			CommitsView.SelectedItem = commit;
-			flyout.Items.Add(new MenuFlyoutSeparator());
-			AddCommitRefMenuItems(flyout, commit, false);
+			AddCommitRefMenuItems(groups, commit, false);
 		}
 
-		ShowContextMenu(flyout, element, args);
+		ShowGroupedContextMenu(groups, element, args);
 	}
 
 
 
 
 	/// <summary>
-	/// コミットへの参照操作(ブランチを作る・タグを付ける・タグ名をコピー・タグを消す)の項目を、渡したメニューへ並べる。コミット行と、その行に載るブランチやタグの札が同じ顔ぶれを出せるよう、組み立てを一箇所に集める。既にタグが付いているコミットでは、タグ名のコピーと削除の入口も併せて並べる。
+	/// コミット ID(完全なハッシュ)をクリップボードへコピーする項目を作る。コミット行と、その行に載るブランチやタグの札が同じ入口を持てるよう、組み立てを一箇所に集める。
 	/// </summary>
-	/// <param name="flyout">項目を並べる先のメニュー。</param>
+	/// <param name="commit">コピーするコミット ID を持つコミット。</param>
+	/// <returns>組み立てた項目。</returns>
+	private static MenuFlyoutItem CreateCopyCommitIdMenuItem(CommitInfo commit)
+	{
+		var copyId = new MenuFlyoutItem { Text = Loc.Get("MenuCopyCommitId"), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
+		copyId.Click += (_, _) => CopyText(commit.Sha);
+		return copyId;
+	}
+
+
+
+
+	/// <summary>
+	/// コミット ID のコピーと、コミットへの参照操作(ブランチを作る・タグを付ける・タグ名をコピー・タグを消す)の項目を、性質ごとのまとまりへ振り分ける。コミット行と、その行に載るブランチやタグの札が同じ顔ぶれを出せるよう、組み立てを一箇所に集める。既にタグが付いているコミットでは、タグ名のコピーと削除の入口も併せて並べる。
+	/// </summary>
+	/// <param name="groups">項目を振り分ける先のまとまり。</param>
 	/// <param name="commit">操作の対象となるコミット。</param>
 	/// <param name="includeTagNameCopy">タグ名のコピーの項目を並べるかどうか。呼び出し元が自前でタグ名のコピーの入口を持つ(タグの札のメニュー)ときは偽にして重複を避ける。</param>
-	private void AddCommitRefMenuItems(MenuFlyout flyout, CommitInfo commit, bool includeTagNameCopy)
+	private void AddCommitRefMenuItems(CommitMenuGroups groups, CommitInfo commit, bool includeTagNameCopy)
 	{
-		var createBranch = new MenuFlyoutItem { Text = Loc.Get("MenuCreateBranch"), Icon = (IconElement)((DataTemplate)Resources["MenuBranchIconTemplate"]).LoadContent() };
-		createBranch.Click += async (_, _) => await ShowBranchDialogAsync(commit);
-		flyout.Items.Add(createBranch);
-		flyout.Items.Add(new MenuFlyoutSeparator());
-
-		var create = new MenuFlyoutItem { Text = Loc.Get("MenuCreateTag"), Icon = new FontIcon { Glyph = ((char)0xE8EC).ToString() } };
-		create.Click += async (_, _) => await ShowTagDialogAsync(commit);
-		flyout.Items.Add(create);
+		groups.Copy.Add(CreateCopyCommitIdMenuItem(commit));
 
 		if (includeTagNameCopy)
 		{
@@ -4157,7 +4209,7 @@ public sealed partial class MainPage : Page
 				var only = commit.Tags[0];
 				var copy = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuCopyTagNameNamed"), only.Name), Icon = new FontIcon { Glyph = ((char)0xE8C8).ToString() } };
 				copy.Click += (_, _) => CopyText(only.Name);
-				flyout.Items.Add(copy);
+				groups.Copy.Add(copy);
 			}
 			else if (commit.Tags.Count > 1)
 			{
@@ -4170,9 +4222,17 @@ public sealed partial class MainPage : Page
 					copy.Items.Add(item);
 				}
 
-				flyout.Items.Add(copy);
+				groups.Copy.Add(copy);
 			}
 		}
+
+		var createBranch = new MenuFlyoutItem { Text = Loc.Get("MenuCreateBranch"), Icon = (IconElement)((DataTemplate)Resources["MenuBranchIconTemplate"]).LoadContent() };
+		createBranch.Click += async (_, _) => await ShowBranchDialogAsync(commit);
+		groups.Create.Add(createBranch);
+
+		var create = new MenuFlyoutItem { Text = Loc.Get("MenuCreateTag"), Icon = new FontIcon { Glyph = ((char)0xE8EC).ToString() } };
+		create.Click += async (_, _) => await ShowTagDialogAsync(commit);
+		groups.Create.Add(create);
 
 		if (commit.Tags.Count == 1)
 		{
@@ -4180,7 +4240,7 @@ public sealed partial class MainPage : Page
 			var only = commit.Tags[0];
 			var remove = new MenuFlyoutItem { Text = string.Format(Loc.Get("MenuDeleteTagNamed"), only.Name), Icon = new FontIcon { Glyph = ((char)0xE74D).ToString() } };
 			remove.Click += async (_, _) => await ConfirmDeleteTagAsync(only.Name);
-			flyout.Items.Add(remove);
+			groups.Delete.Add(remove);
 		}
 		else if (commit.Tags.Count > 1)
 		{
@@ -4193,8 +4253,42 @@ public sealed partial class MainPage : Page
 				remove.Items.Add(item);
 			}
 
-			flyout.Items.Add(remove);
+			groups.Delete.Add(remove);
 		}
+	}
+
+
+
+
+	/// <summary>
+	/// 性質ごとに分けた項目を区切り線で継いでメニューを組み立て、押された位置に出す。中身の無いまとまりは飛ばすため、区切り線が先頭や末尾へ出たり続けて並んだりしない。
+	/// </summary>
+	/// <param name="groups">並べる項目のまとまり。</param>
+	/// <param name="element">メニューを載せる要素。</param>
+	/// <param name="args">右クリックの通知。</param>
+	private static void ShowGroupedContextMenu(CommitMenuGroups groups, FrameworkElement element, ContextRequestedEventArgs args)
+	{
+		var flyout = new MenuFlyout();
+
+		foreach (var group in new[] { groups.Switch, groups.Copy, groups.Create, groups.Delete })
+		{
+			if (group.Count == 0)
+			{
+				continue;
+			}
+
+			if (flyout.Items.Count > 0)
+			{
+				flyout.Items.Add(new MenuFlyoutSeparator());
+			}
+
+			foreach (var item in group)
+			{
+				flyout.Items.Add(item);
+			}
+		}
+
+		ShowContextMenu(flyout, element, args);
 	}
 
 

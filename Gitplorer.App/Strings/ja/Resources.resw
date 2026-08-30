@@ -399,6 +399,9 @@
 	<data name="MenuCopyBranchNameNamed" xml:space="preserve">
 		<value>ブランチ名 {0} をコピー</value>
 	</data>
+	<data name="MenuCopyCommitId" xml:space="preserve">
+		<value>コミット ID をコピー</value>
+	</data>
 
 	<!-- ファイル一覧のツールバーと列見出し -->
 	<data name="NewFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
@@ -732,5 +735,13 @@
 	</data>
 	<data name="DragDropCopyToFolder" xml:space="preserve">
 		<value>{0} へコピー</value>
+	</data>
+
+	<!-- コマンドパレット -->
+	<data name="CommandPaletteBox.PlaceholderText" xml:space="preserve">
+		<value>コマンド名・お気に入り名で絞り込み</value>
+	</data>
+	<data name="CommandPaletteEmptyText.Text" xml:space="preserve">
+		<value>該当するコマンドはありません</value>
 	</data>
 </root>

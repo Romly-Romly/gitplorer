@@ -933,6 +933,58 @@
 		<!-- 関連リポジトリピッカーの一覧のグループ表示に用いる。IsSourceGrouped により ViewModel.RelatedGroups を、サブモジュール・リモートの見出しを持つグループ付きビューへ変換する。Source の割り当てと ListView への結線はコードビハインドで行う。 -->
 		<CollectionViewSource x:Name="RelatedSource" IsSourceGrouped="True" />
 
+		<!-- コマンドパレットの一覧のグループ表示に用いる。IsSourceGrouped により Palette.Groups を、コマンド・お気に入りの見出しを持つグループ付きビューへ変換する。Source の割り当てと ListView への結線はコードビハインドで行う。 -->
+		<CollectionViewSource x:Name="PaletteSource" IsSourceGrouped="True" />
+
+		<!-- コマンドパレットの 1 行。アイコンに名前を添え、右端に補足(お気に入りの指すフルパスなど)を置く。名前のうち検索語に一致した箇所は SearchHighlight がアクセント色で塗り分ける。実行できない項目は薄く見せて、選んでも何も起きないことを示す。PaletteCommand 1 件を受け取る。 -->
+		<DataTemplate x:Key="CommandPaletteRowTemplate" x:DataType="models:PaletteCommand">
+			<Grid
+				Padding="0,6"
+				ColumnSpacing="8"
+				Opacity="{x:Bind local:MainPage.PaletteRowOpacity(IsEnabled), Mode=OneWay}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+				</Grid.ColumnDefinitions>
+
+				<!-- アイコン。掲げるものが無い項目でも名前の開始位置が揃うよう、幅は固定にする。 -->
+				<FontIcon
+					Grid.Column="0"
+					Width="16"
+					VerticalAlignment="Center"
+					FontSize="14"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Glyph="{x:Bind IconGlyph}" />
+				<!-- 名前。表示言語の名前を上に、併記する英語の名前を下に積む。英語を常に掲げることで、表示言語が英語以外でも英語の綴りで探せる。どちらの行も検索語に一致した箇所を塗り分ける。英語の名前を持たない項目(お気に入り・外部アプリ)と、表示言語が英語で名前が同じになる場合は下の行を畳む。 -->
+				<StackPanel Grid.Column="1" VerticalAlignment="Center">
+					<TextBlock
+						local:SearchHighlight.Query="{x:Bind MatchQuery, Mode=OneWay}"
+						local:SearchHighlight.SourceText="{x:Bind Title}"
+						Text="{x:Bind Title}"
+						TextTrimming="CharacterEllipsis" />
+					<TextBlock
+						local:SearchHighlight.Query="{x:Bind MatchQuery, Mode=OneWay}"
+						local:SearchHighlight.SourceText="{x:Bind TitleEn}"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Style="{StaticResource CaptionTextBlockStyle}"
+						Text="{x:Bind TitleEn}"
+						TextTrimming="CharacterEllipsis"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(HasTitleEn)}" />
+				</StackPanel>
+
+				<!-- 補足。名前を押し出さないよう残りの幅にだけ広がり、収まらなければ末尾を省略する。 -->
+				<TextBlock
+					Grid.Column="2"
+					VerticalAlignment="Center"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource CaptionTextBlockStyle}"
+					Text="{x:Bind Detail}"
+					TextTrimming="CharacterEllipsis"
+					TextWrapping="NoWrap" />
+			</Grid>
+		</DataTemplate>
+
 		<!-- 進む・戻る・上へのドロップダウンで、git リポジトリの根の項目に添える印。パンくずと同じ枝形を、メニュー項目の Icon スロットに納まる PathIcon で描く。項目はコードで組み立てるため、テンプレートとして持ち、必要な片だけ実体化する。 -->
 		<DataTemplate x:Key="NavMenuRepositoryMarkTemplate">
 			<PathIcon
@@ -946,12 +998,16 @@
 		</DataTemplate>
 	</Page.Resources>
 
-	<!-- ページ全体のキーボードショートカット。Ctrl+F でファイル名検索ボックスへフォーカスを移す。ファイル一覧を見ているときにだけ意味を持つため、実際に移すかはコード側でビューの状態を見て判じる。Ctrl+B でサイドバーの表示・非表示を切り替える。Alt+← / Alt+→ / Alt+↑ はブラウザーやエクスプローラーと同じく戻る・進む・上へに割り当てる。 -->
+	<!-- ページ全体のキーボードショートカット。Ctrl+F でファイル名検索ボックスへフォーカスを移す。ファイル一覧を見ているときにだけ意味を持つため、実際に移すかはコード側でビューの状態を見て判じる。Ctrl+B でサイドバーの表示・非表示を切り替える。Alt+← / Alt+→ / Alt+↑ はブラウザーやエクスプローラーと同じく戻る・進む・上へに割り当てる。Ctrl+Shift+P でコマンドパレットを開く。 -->
 	<Page.KeyboardAccelerators>
 		<KeyboardAccelerator
 			Key="F"
 			Invoked="FileSearchAccelerator_Invoked"
 			Modifiers="Control" />
+		<KeyboardAccelerator
+			Key="P"
+			Invoked="CommandPaletteAccelerator_Invoked"
+			Modifiers="Control,Shift" />
 		<KeyboardAccelerator
 			Key="B"
 			Invoked="ToggleSidebarAccelerator_Invoked"
@@ -970,7 +1026,7 @@
 			Modifiers="Menu" />
 	</Page.KeyboardAccelerators>
 
-	<Grid>
+	<Grid x:Name="PageRoot">
 		<!-- 上段にウィンドウ全幅のアドレスバー行、下段にアクティビティバー・サイドバー・客領域を置く。アクティビティバーとサイドバーの天端が揃うよう、アドレスバー行はアクティビティバーの上まで届く。 -->
 		<Grid.RowDefinitions>
 			<RowDefinition Height="Auto" />
@@ -980,6 +1036,93 @@
 			<ColumnDefinition Width="Auto" />
 			<ColumnDefinition Width="*" />
 		</Grid.ColumnDefinitions>
+
+		<!-- コマンドパレット。Ctrl+Shift+P で開き、上の入力欄で絞り込んで下の一覧から実行する。キーで開くため押す相手のボタンを持たず、ページのルートへ取り付けて、開くときに座標を与えて上端中央へ出す。中身を端まで使えるよう、器の余白は消して内側で余白を取る。 -->
+		<FlyoutBase.AttachedFlyout>
+			<Flyout
+				x:Name="CommandPaletteFlyout"
+				Closed="CommandPaletteFlyout_Closed"
+				Opened="CommandPaletteFlyout_Opened"
+				Opening="CommandPaletteFlyout_Opening">
+				<Flyout.FlyoutPresenterStyle>
+					<Style TargetType="FlyoutPresenter">
+						<Setter Property="Padding" Value="0" />
+						<Setter Property="MaxWidth" Value="640" />
+						<Setter Property="MaxHeight" Value="680" />
+						<Setter Property="CornerRadius" Value="8" />
+					</Style>
+				</Flyout.FlyoutPresenterStyle>
+
+				<Grid Width="600">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" />
+					</Grid.RowDefinitions>
+
+					<!-- コマンドの絞り込み。候補は下の一覧へ出すため、自前の候補ポップアップを持つ AutoSuggestBox ではなく素の TextBox を使い、上下・Enter・Esc は自前で捌く。打ち込んだ文字を読み取りやすくするため、文字の大きさを本文の倍にする。欄の高さは文字の大きさに従って伸びる。 -->
+					<TextBox
+						x:Uid="CommandPaletteBox"
+						x:Name="CommandPaletteBox"
+						Grid.Row="0"
+						Margin="12,12,12,8"
+						FontSize="28"
+						KeyDown="CommandPaletteBox_KeyDown"
+						TextChanged="CommandPaletteBox_TextChanged" />
+
+					<!-- コマンドの一覧。入力欄に焦点を置いたまま上下キーで選択を動かすため、一覧側も行も焦点を取らない。高さに上限を与え、仮想化を効かせたまま一覧側をスクロールさせる。 -->
+					<ListView
+						x:Name="CommandPaletteView"
+						Grid.Row="1"
+						MaxHeight="520"
+						Padding="0,0,0,8"
+						IsItemClickEnabled="True"
+						IsTabStop="False"
+						ItemClick="CommandPaletteView_ItemClick"
+						ItemTemplate="{StaticResource CommandPaletteRowTemplate}"
+						SelectionMode="Single">
+						<ListView.ItemContainerStyle>
+							<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+								<Setter Property="Padding" Value="12,0" />
+								<Setter Property="MinHeight" Value="0" />
+								<Setter Property="IsTabStop" Value="False" />
+								<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+							</Style>
+						</ListView.ItemContainerStyle>
+						<ListView.GroupStyle>
+							<GroupStyle HeaderContainerStyle="{StaticResource CommitGroupHeaderContainerStyle}">
+								<GroupStyle.HeaderTemplate>
+									<!-- グループ見出し。DataContext はグループ本体(PaletteGroup)。GroupStyle.HeaderTemplate では x:Bind を使えないため Binding で見出しと件数を示す。 -->
+									<DataTemplate>
+										<StackPanel
+											Margin="12,10,12,4"
+											Orientation="Horizontal"
+											Spacing="8">
+											<TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{Binding Title}" />
+											<TextBlock
+												VerticalAlignment="Center"
+												Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+												Style="{StaticResource CaptionTextBlockStyle}"
+												Text="{Binding CountText}" />
+										</StackPanel>
+									</DataTemplate>
+								</GroupStyle.HeaderTemplate>
+							</GroupStyle>
+						</ListView.GroupStyle>
+					</ListView>
+
+					<!-- 1 件も該当しないときの案内。絞り込みで全滅したときに、一覧の代わりに出す。 -->
+					<TextBlock
+						x:Uid="CommandPaletteEmptyText"
+						Grid.Row="1"
+						Margin="12,4,12,12"
+						HorizontalAlignment="Center"
+						VerticalAlignment="Top"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Style="{StaticResource CaptionTextBlockStyle}"
+						Visibility="{x:Bind local:MainPage.VisibleWhen(Palette.IsEmpty), Mode=OneWay}" />
+				</Grid>
+			</Flyout>
+		</FlyoutBase.AttachedFlyout>
 
 		<!-- ツールバー: 表示切り替えを担うアクティビティバー。ナビゲーション面として Mica の地にそのまま載せる。最下部にサイドバーの折り畳みと設定を置く -->
 		<Grid
@@ -1059,8 +1202,9 @@
 			</StackPanel>
 		</Grid>
 
-		<!-- アドレスバー行: ウィンドウ全幅を占め、戻る・進む・上へボタン、パンくず、現在地をお気に入りへ追加するボタンを並べる。どのボタンを出すかは右クリックメニューで選べる。行の余白でも右クリックを拾えるよう、透明の地色を敷いてヒットテストの的にする。 -->
+		<!-- アドレスバー行: ウィンドウ全幅を占め、戻る・進む・上へボタン、パンくず、現在地をお気に入りへ追加するボタンを並べる。どのボタンを出すかは右クリックメニューで選べる。行の余白でも右クリックを拾えるよう、透明の地色を敷いてヒットテストの的にする。コマンドパレットはこの行の高さを見て、覆い隠さない位置へ出る。 -->
 		<Grid
+			x:Name="AddressBarRow"
 			Grid.Row="0"
 			Grid.ColumnSpan="2"
 			Background="Transparent">

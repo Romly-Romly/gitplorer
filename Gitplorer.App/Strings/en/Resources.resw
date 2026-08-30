@@ -399,6 +399,9 @@
 	<data name="MenuCopyBranchNameNamed" xml:space="preserve">
 		<value>Copy branch name {0}</value>
 	</data>
+	<data name="MenuCopyCommitId" xml:space="preserve">
+		<value>Copy commit ID</value>
+	</data>
 
 	<!-- File list toolbar and column headers -->
 	<data name="NewFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
@@ -732,5 +735,13 @@
 	</data>
 	<data name="DragDropCopyToFolder" xml:space="preserve">
 		<value>Copy to {0}</value>
+	</data>
+
+	<!-- Command palette -->
+	<data name="CommandPaletteBox.PlaceholderText" xml:space="preserve">
+		<value>Type a command or a favorite name</value>
+	</data>
+	<data name="CommandPaletteEmptyText.Text" xml:space="preserve">
+		<value>No matching commands</value>
 	</data>
 </root>

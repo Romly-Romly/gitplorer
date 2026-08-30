@@ -31,6 +31,9 @@ public static class CoreServiceCollectionExtensions
 
 		// 現在地・履歴・選択状態はウィンドウごとに独立するため、ウィンドウごとに別の実体を持つ。
 		services.AddScoped<ShellViewModel>();
+
+		// コマンドパレットに載る顔ぶれはウィンドウの現在地とお気に入りから組むため、ウィンドウごとに別の実体を持つ。
+		services.AddScoped<CommandPaletteViewModel>();
 		return services;
 	}
 }

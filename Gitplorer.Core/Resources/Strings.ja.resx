@@ -212,6 +212,91 @@
 		<value>リモート</value>
 	</data>
 
+	<!-- コマンドパレットのグループ見出し -->
+	<data name="PaletteGroupCommands" xml:space="preserve">
+		<value>コマンド</value>
+	</data>
+	<data name="PaletteGroupFavorites" xml:space="preserve">
+		<value>お気に入り</value>
+	</data>
+
+	<!-- コマンドパレットに並ぶコマンドの名前。 -->
+	<data name="PaletteShowLog" xml:space="preserve">
+		<value>コミットログを表示</value>
+	</data>
+	<data name="PaletteShowFiles" xml:space="preserve">
+		<value>ファイル一覧を表示</value>
+	</data>
+	<data name="PaletteShowSplit" xml:space="preserve">
+		<value>分割表示にする</value>
+	</data>
+	<data name="PaletteViewDetails" xml:space="preserve">
+		<value>詳細表示に切り替える</value>
+	</data>
+	<data name="PaletteViewThumbnails" xml:space="preserve">
+		<value>サムネイル表示に切り替える</value>
+	</data>
+	<data name="PaletteToggleSidebar" xml:space="preserve">
+		<value>サイドバーの表示を切り替える</value>
+	</data>
+	<data name="PaletteSidebarTree" xml:space="preserve">
+		<value>サイドバーにフォルダーツリーを表示</value>
+	</data>
+	<data name="PaletteSidebarFavorites" xml:space="preserve">
+		<value>サイドバーにお気に入りを表示</value>
+	</data>
+	<data name="PaletteSidebarHistory" xml:space="preserve">
+		<value>サイドバーに履歴を表示</value>
+	</data>
+	<data name="PaletteSidebarPlaces" xml:space="preserve">
+		<value>サイドバーに場所を表示</value>
+	</data>
+	<data name="PaletteToggleHiddenFiles" xml:space="preserve">
+		<value>隠しファイルの表示を切り替える</value>
+	</data>
+	<data name="PaletteGoBack" xml:space="preserve">
+		<value>戻る</value>
+	</data>
+	<data name="PaletteGoForward" xml:space="preserve">
+		<value>進む</value>
+	</data>
+	<data name="PaletteGoUp" xml:space="preserve">
+		<value>上の階層へ移動</value>
+	</data>
+	<data name="PaletteRefresh" xml:space="preserve">
+		<value>現在地を読み込み直す</value>
+	</data>
+	<data name="PaletteCopyCurrentPath" xml:space="preserve">
+		<value>現在地のパスをコピー</value>
+	</data>
+	<data name="PaletteCopyCurrentFolderName" xml:space="preserve">
+		<value>現在地のフォルダー名をコピー</value>
+	</data>
+	<data name="PaletteAddFavorite" xml:space="preserve">
+		<value>現在地をお気に入りに追加</value>
+	</data>
+	<data name="PaletteRemoveFavorite" xml:space="preserve">
+		<value>現在地をお気に入りから削除</value>
+	</data>
+	<data name="PaletteOpenSettings" xml:space="preserve">
+		<value>設定を開く</value>
+	</data>
+	<data name="PaletteOpenInNewWindow" xml:space="preserve">
+		<value>新しいウィンドウで開く</value>
+	</data>
+	<data name="PaletteOpenInExplorer" xml:space="preserve">
+		<value>エクスプローラーで開く</value>
+	</data>
+	<data name="PaletteOpenInTerminal" xml:space="preserve">
+		<value>ターミナルで開く</value>
+	</data>
+	<data name="PaletteOpenInApp" xml:space="preserve">
+		<value>{0} で開く</value>
+	</data>
+	<data name="PaletteAppNotInstalled" xml:space="preserve">
+		<value>{0}(未インストール)</value>
+	</data>
+
 	<!-- サブモジュール・リモートの補足 -->
 	<data name="SubmoduleCheckedOut" xml:space="preserve">
 		<value>チェックアウト: {0}</value>
