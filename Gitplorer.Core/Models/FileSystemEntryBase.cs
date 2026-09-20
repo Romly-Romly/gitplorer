@@ -48,6 +48,12 @@ public abstract partial class FileSystemEntryBase : ObservableObject
 	public partial bool IsSelected { get; set; }
 
 	/// <summary>
+	/// この項目がクリップボードへ切り取りとして載っているかどうか。true の間、一覧ではアイコンを淡色にして、貼り付けで移動される予定であることを示す。クリップボードの中身が入れ替わったら付け直される。
+	/// </summary>
+	[ObservableProperty]
+	public partial bool IsCut { get; set; }
+
+	/// <summary>
 	/// <see cref="Size"/> を一覧に表示するための文字列。フォルダーはサイズを持たないため空欄にする。
 	/// </summary>
 	public string SizeText => IsDirectory ? string.Empty : FormatSize(Size);

@@ -22,6 +22,40 @@ public sealed class ShellClipboard : IClipboardService
 	/// <inheritdoc />
 	public bool ContainsFiles => IsClipboardFormatAvailable(CF_HDROP);
 
+	/// <inheritdoc />
+	public event EventHandler? ContentChanged;
+
+	public ShellClipboard()
+	{
+		// 他アプリを含むクリップボードの書き換えを購読し、切り取り中の項目の淡色表示を合わせ直す契機として伝える。
+		Windows.ApplicationModel.DataTransfer.Clipboard.ContentChanged += OnSystemClipboardChanged;
+	}
+
+
+
+
+	/// <summary>
+	/// OS のクリップボードの中身が入れ替わったとき、<see cref="ContentChanged"/> として伝える。
+	/// </summary>
+	private void OnSystemClipboardChanged(object? sender, object e)
+	{
+		ContentChanged?.Invoke(this, EventArgs.Empty);
+	}
+
+
+
+
+	/// <inheritdoc />
+	public IReadOnlyList<string> GetCutFiles()
+	{
+		if (!ReadClipboard(out var paths, out var cut) || !cut)
+		{
+			return [];
+		}
+
+		return paths;
+	}
+
 
 
 	/// <inheritdoc />

@@ -14,6 +14,17 @@ public interface IClipboardService
 	bool ContainsFiles { get; }
 
 	/// <summary>
+	/// クリップボードの中身が入れ替わったときに発生する。自アプリ・他アプリのどちらの書き換えでも発生し、切り取り中の項目の淡色表示を現状へ合わせ直す契機に用いる。通知の届くスレッドは定まらない。
+	/// </summary>
+	event EventHandler? ContentChanged;
+
+	/// <summary>
+	/// クリップボードへ切り取り(貼り付け先へ移動)として載っているファイル・フォルダーのフルパスの一覧を返す。コピーとして載っている場合や、ファイル以外が載っている場合は空の一覧を返す。
+	/// </summary>
+	/// <returns>切り取りとして載っている項目のフルパスの一覧。</returns>
+	IReadOnlyList<string> GetCutFiles();
+
+	/// <summary>
 	/// 指定の項目をクリップボードへ載せる。エクスプローラーを含む他のアプリは、これを通常のファイルのコピー・切り取りとして扱える。
 	/// </summary>
 	/// <param name="paths">載せる項目のフルパスの一覧。</param>

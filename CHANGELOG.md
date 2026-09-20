@@ -2,6 +2,13 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.9.0 — 2026/09/20
+
+### Added
+
+- Added a keyboard shortcut for "New folder" (Ctrl+Shift+N).
+- Cut items are now shown with a dimmed icon until they are pasted.
+
 ## 0.8.0 — 2026/08/30
 
 ### Added

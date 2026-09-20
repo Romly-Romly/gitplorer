@@ -785,7 +785,8 @@
 					Grid.Row="0"
 					HorizontalAlignment="Center"
 					VerticalAlignment="Center"
-					Entry="{x:Bind}" />
+					Entry="{x:Bind}"
+					Opacity="{x:Bind local:MainPage.CutOpacity(IsCut), Mode=OneWay}" />
 
 				<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。 -->
 				<TextBlock
@@ -3085,6 +3086,7 @@
 							<KeyboardAccelerator Key="X" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="V" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="D" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
+							<KeyboardAccelerator Key="N" Modifiers="Control,Shift" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="Delete" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="F2" Invoked="FilesViewAccelerator_Invoked" />
 						</ListView.KeyboardAccelerators>
@@ -3120,6 +3122,7 @@
 									<AppBarButton
 										x:Uid="MenuNewFolderBar"
 										Click="NewFolder_Click"
+										KeyboardAcceleratorTextOverride="Ctrl+Shift+N"
 										Tag="newFolder">
 										<AppBarButton.Icon>
 											<FontIcon Glyph="&#xE8F4;" />
@@ -3297,7 +3300,8 @@
 										<controls:FileEntryIcon
 											Grid.Column="0"
 											VerticalAlignment="Center"
-											Entry="{x:Bind}" />
+											Entry="{x:Bind}"
+											Opacity="{x:Bind local:MainPage.CutOpacity(IsCut), Mode=OneWay}" />
 
 										<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。 -->
 										<TextBlock

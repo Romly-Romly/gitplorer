@@ -730,6 +730,19 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 切り取り中の項目のアイコンを半透明で表すための不透明度を返す。エクスプローラーに倣い、クリップボードへ切り取りとして載っている項目はアイコンだけを薄くして、貼り付けで移動される予定であることを示す。ラベルには適用しない。
+	/// </summary>
+	/// <param name="isCut">クリップボードへ切り取りとして載っているなら true。</param>
+	/// <returns>切り取り中なら 0.5、そうでなければ 1.0。</returns>
+	public static double CutOpacity(bool isCut)
+	{
+		return isCut ? 0.5 : 1.0;
+	}
+
+
+
+
+	/// <summary>
 	/// お気に入りツリーの行の不透明度を、ノードの種類で出し分ける。パスの枝分かれから合成したまとめノードを薄く見せて、登録済みのお気に入りと区別する。
 	/// </summary>
 	/// <param name="content">行が表す TreeViewNode の Content。お気に入りツリーでは FavoriteNodeViewModel が入る。</param>
@@ -6473,6 +6486,7 @@ public sealed partial class MainPage : Page
 	/// ファイル一覧の全キーボードショートカットの共通入口。アクセラレータはサブツリー内のインライン名前編集欄(TextBox)より先にキーを捕まえるため、フォーカスがテキスト入力欄にある間はどのショートカットも発火させず、Handled にしないまま退いてキー本来のテキスト編集(切り取り・貼り付け・文字削除など)に委ねる。この抑止を一箇所で済ませるため、ファイル一覧へアクセラレータを追加するときは必ずこのハンドラを入口にすること。
 	/// Ctrl+C / Ctrl+X は選択中の全項目をクリップボードへコピー・切り取り、Ctrl+D は同じフォルダーの中へ複製する。いずれも選択が無ければ何もしない。
 	/// Ctrl+V はクリップボードのファイル・フォルダーを現在地へ貼り付ける。
+	/// Ctrl+Shift+N はエクスプローラーと同じく、現在地に新しいフォルダーを作成してその名前の編集を始める。ごみ箱のように物を作れない場所では何もしない。
 	/// Delete は選択中の全項目をごみ箱へ送る。取り返しの付かない結果を招きうるため、右クリックメニューの削除と同じく確認を挟む。ごみ箱を表示しているときは送り先がもう無いため、代わりに完全削除として扱い、可否の確認は OS に委ねる。選択が無ければ何もしない。
 	/// F2 は選択中の項目をインラインの名前編集に切り替える。名前を編集できる項目は一つだけのため、選択がちょうど一つのときだけ働き、名前を変えられないごみ箱の項目では何もしない。
 	/// </summary>
@@ -6503,6 +6517,11 @@ public sealed partial class MainPage : Page
 			case (Windows.System.VirtualKey.D, Windows.System.VirtualKeyModifiers.Control):
 				args.Handled = true;
 				await ViewModel.DuplicateEntriesAsync(GetSelectedFileEntries());
+				break;
+
+			case (Windows.System.VirtualKey.N, Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Shift):
+				args.Handled = true;
+				CreateNewFolderAndRename();
 				break;
 
 			case (Windows.System.VirtualKey.Delete, Windows.System.VirtualKeyModifiers.None):

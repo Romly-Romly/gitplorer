@@ -715,6 +715,9 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		// ごみ箱の変化はファイルシステムの監視では拾えないため別の経路で届くが、読み直しの契機としては同じ扱いでよい。
 		this.recycleBinFolder.Changed += OnWatchedChanged;
 
+		// クリップボードの中身が入れ替わったら、切り取り中の項目の淡色表示を現状へ合わせ直す。別の内容のコピー・切り取りや、貼り付け後・他アプリによる書き換えでの解除もこの経路で追随する。通知の届くスレッドは定まらないため UI スレッドへ戻す。
+		this.clipboard.ContentChanged += OnClipboardContentChanged;
+
 		// ファイル一覧の項目が増減するたびにフォルダー数・ファイル数を追随させる。増減した項目の分だけ数を足し引きする差分更新にして、項目の一括追加でも項目数に対して線形の手間に収める。
 		Entries.CollectionChanged += OnEntriesChanged;
 
@@ -1651,6 +1654,46 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		StatusText = cut
 			? CoreLoc.Format("StatusItemsCut", paths.Count)
 			: CoreLoc.Format("StatusItemsCopied", paths.Count);
+
+		// クリップボードの変更通知を待たず、その場で切り取り中の淡色表示を付け直して即座に見た目へ映す。
+		ApplyCutMarks();
+	}
+
+
+
+
+	/// <summary>
+	/// クリップボードの中身が入れ替わったとき、切り取り中の項目の淡色表示を現状へ合わせ直す。通知の届くスレッドは定まらないため、UI スレッドへ戻してから項目へ触れる。
+	/// </summary>
+	private void OnClipboardContentChanged(object? sender, EventArgs e)
+	{
+		uiDispatcher.Post(ApplyCutMarks);
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧の各項目の切り取り中の印を、クリップボードの現状に合わせて付け直す。クリップボードへ切り取りとして載っている項目にだけ印を立て、それ以外からは印を外す。パスの比較は Windows のファイルシステムに合わせて大文字小文字の違いを無視する。
+	/// </summary>
+	private void ApplyCutMarks()
+	{
+		var cutPaths = clipboard.GetCutFiles();
+		if (cutPaths.Count == 0)
+		{
+			foreach (var entry in Entries)
+			{
+				entry.IsCut = false;
+			}
+
+			return;
+		}
+
+		var cutSet = new HashSet<string>(cutPaths, StringComparer.OrdinalIgnoreCase);
+		foreach (var entry in Entries)
+		{
+			entry.IsCut = cutSet.Contains(entry.FullPath);
+		}
 	}
 
 
@@ -2673,6 +2716,9 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		{
 			Entries.Add(entry);
 		}
+
+		// 読み直しで項目が作り直されると切り取り中の印も失われるため、クリップボードの現状から付け直す。
+		ApplyCutMarks();
 
 		if (result.Probe.Location is not RepositoryLocation location)
 		{
