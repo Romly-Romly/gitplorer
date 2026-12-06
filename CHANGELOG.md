@@ -2,6 +2,12 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.9.1 — 2026/12/07
+
+### Changed
+
+- In the thumbnail view of the file list, the selection indicator now outlines the selected item as for grid items, instead of using the vertical bar meant for list items.
+
 ## 0.9.0 — 2026/09/20
 
 ### Added

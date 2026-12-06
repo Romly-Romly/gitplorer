@@ -1033,7 +1033,11 @@ public sealed partial class MainPage : Page
 			_ => detailsItemTemplate,
 		};
 
-		FilesView.ItemContainerStyle = thumbnails ? (Style)Resources["FilesTileContainerStyle"] : detailsItemContainerStyle;
+		// サムネイル表示の器は GridViewItem で、スタイルは一覧が器を作成する時に付ける。
+		// ItemContainerStyle は ListViewItem が対象なので、サムネイル表示では外す。
+		// 器は、下のパネルの差し替えで作成し直される
+		FilesView.TileContainerStyle = thumbnails ? (Style)Resources["FilesTileContainerStyle"] : null;
+		FilesView.ItemContainerStyle = thumbnails ? null : detailsItemContainerStyle;
 		FilesView.ItemsPanel = (ItemsPanelTemplate)Resources[thumbnails ? "FilesThumbnailsItemsPanel" : "FilesDetailsItemsPanel"];
 
 		// セグメントボタンの選択を現在のモードへ追随させる。この書き換えが SelectionChanged を経て ViewModel への再通知にならないよう、同期中はフラグで抑止する。
@@ -1424,12 +1428,12 @@ public sealed partial class MainPage : Page
 	private async void FilesView_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
 	{
 		var node = e.OriginalSource as DependencyObject;
-		while (node is not null and not ListViewItem)
+		while (node is not null and not SelectorItem)
 		{
 			node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
 		}
 
-		if (node is ListViewItem item && !item.IsSelected && IsRowChrome(e.OriginalSource as DependencyObject, item))
+		if (node is SelectorItem item && !item.IsSelected && IsRowChrome(e.OriginalSource as DependencyObject, item))
 		{
 			return;
 		}
@@ -1450,7 +1454,7 @@ public sealed partial class MainPage : Page
 	/// <param name="source">ポインタイベントの発生源。</param>
 	/// <param name="item">発生源を含む項目。</param>
 	/// <returns>行の地への入力なら true。ラベルに触れていれば false。</returns>
-	private static bool IsRowChrome(DependencyObject? source, ListViewItem item)
+	private static bool IsRowChrome(DependencyObject? source, SelectorItem item)
 	{
 		var contentRoot = item.ContentTemplateRoot;
 		for (var node = source; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
@@ -1621,7 +1625,7 @@ public sealed partial class MainPage : Page
 	/// <param name="source">ポインタイベントの発生源。</param>
 	/// <param name="item">発生源を含む項目。</param>
 	/// <returns>テキスト入力欄の中なら true。</returns>
-	private static bool IsWithinTextBox(DependencyObject? source, ListViewItem item)
+	private static bool IsWithinTextBox(DependencyObject? source, SelectorItem item)
 	{
 		for (var node = source; node is not null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
 		{
@@ -1927,7 +1931,7 @@ public sealed partial class MainPage : Page
 
 		foreach (var child in panel.Children)
 		{
-			if (child is ListViewItem { Content: FileSystemEntry entry } item)
+			if (child is SelectorItem { Content: FileSystemEntry entry } item)
 			{
 				var bounds = item.TransformToVisual(FilesView).TransformBounds(new Windows.Foundation.Rect(0, 0, item.ActualWidth, item.ActualHeight));
 				if (bounds.Contains(position))
@@ -5388,7 +5392,7 @@ public sealed partial class MainPage : Page
 		ResetItemDragTracking();
 
 		var node = e.OriginalSource as DependencyObject;
-		while (node is not null and not ListViewItem and not ScrollBar)
+		while (node is not null and not SelectorItem and not ScrollBar)
 		{
 			node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
 		}
@@ -5401,7 +5405,7 @@ public sealed partial class MainPage : Page
 		var point = e.GetCurrentPoint(FilesView);
 		var isLeftMouse = e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && point.Properties.IsLeftButtonPressed;
 
-		if (node is ListViewItem item)
+		if (node is SelectorItem item)
 		{
 			if (!isLeftMouse || item.IsSelected || !IsRowChrome(e.OriginalSource as DependencyObject, item))
 			{

@@ -756,14 +756,17 @@
 		</ItemsPanelTemplate>
 
 		<!-- サムネイル表示のタイルの器。セルとの間に Margin を持たせ、タイルの間に項目の当たり判定が届かない隙間を作る。隙間はエクスプローラーと同じく空欄として扱われ、クリックしても項目が選ばれず、矩形選択を始められ、右クリックは空欄用メニューになる。 -->
+		<!-- 選択は、GridView と同じく、タイル全体を囲む枠で示す。そのため、器は GridViewItem で、一覧(local:TileListView)の TileContainerStyle へ渡す -->
 		<Style
 			x:Key="FilesTileContainerStyle"
-			BasedOn="{StaticResource DefaultListViewItemStyle}"
-			TargetType="ListViewItem">
+			BasedOn="{StaticResource DefaultGridViewItemStyle}"
+			TargetType="GridViewItem">
 			<Setter Property="Padding" Value="0" />
 			<Setter Property="MinWidth" Value="0" />
 			<Setter Property="MinHeight" Value="0" />
 			<Setter Property="Margin" Value="2" />
+			<!-- GridViewItem の既定のスタイルは AllowDrop が True で、詳細表示の行(ListViewItem)の既定は False。ドロップをどちらの表示でも一覧(FilesView)が受け取るよう、行に合わせる -->
+			<Setter Property="AllowDrop" Value="False" />
 			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
 			<Setter Property="VerticalContentAlignment" Value="Stretch" />
 		</Style>
@@ -3064,7 +3067,7 @@
 					</Grid>
 
 					<!-- ファイル一覧本体。項目の左右余白はコンテナの Padding で決め、見出しの左右余白と一致させる。項目の内容が列いっぱいに広がるよう HorizontalContentAlignment を Stretch にする。SelectionMode を Extended とし、Ctrl・Shift クリックや Ctrl+A による複数選択はエクスプローラーと同じく ListView の標準動作に任せる。AllowDrop により、フォルダー項目の上はファイル・フォルダーのドロップ先になる。受け入れの判定は DragOver が、実体の移動・複製は Drop が受け持つ。 -->
-					<ListView
+					<local:TileListView
 						x:Name="FilesView"
 						Grid.Row="2"
 						Padding="0"
@@ -3081,7 +3084,7 @@
 						SelectionChanged="FilesView_SelectionChanged"
 						SelectionMode="Extended">
 						<!-- ファイル一覧のキーボードショートカット。アクセラレータはこのサブツリー内のインライン名前編集欄(TextBox)より先にキーを捕まえるため、Invoked は必ず共通入口の FilesViewAccelerator_Invoked にし、そこで名前編集中の抑止を一元的に判じる。個別のハンドラを直接結線してはならない。 -->
-						<ListView.KeyboardAccelerators>
+						<local:TileListView.KeyboardAccelerators>
 							<KeyboardAccelerator Key="C" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="X" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="V" Modifiers="Control" Invoked="FilesViewAccelerator_Invoked" />
@@ -3089,8 +3092,8 @@
 							<KeyboardAccelerator Key="N" Modifiers="Control,Shift" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="Delete" Invoked="FilesViewAccelerator_Invoked" />
 							<KeyboardAccelerator Key="F2" Invoked="FilesViewAccelerator_Invoked" />
-						</ListView.KeyboardAccelerators>
-						<ListView.ItemContainerStyle>
+						</local:TileListView.KeyboardAccelerators>
+						<local:TileListView.ItemContainerStyle>
 							<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
 								<Setter Property="Padding" Value="12,0" />
 								<Setter Property="MinHeight" Value="0" />
@@ -3098,10 +3101,10 @@
 								<Setter Property="Margin" Value="0,2" />
 								<Setter Property="HorizontalContentAlignment" Value="Stretch" />
 							</Style>
-						</ListView.ItemContainerStyle>
+						</local:TileListView.ItemContainerStyle>
 
 						<!-- 空欄を含むファイル一覧上での右クリックメニュー。貼り付けを上段のアイコンに据え、新規フォルダーの作成、現在地をターミナルや外部アプリで開く操作、現在地フォルダーのパスのコピー、並び替え、隠しファイルの表示切り替えを下段に並べる。列見出しの無いサムネイル表示でも、このメニューの並び替えで並び順を変えられる。ごみ箱では現在地に物を置いたり開いたりできないため、意味を持つ並び替えとごみ箱を空にする操作だけを残し、他は畳む。 -->
-						<ListView.ContextFlyout>
+						<local:TileListView.ContextFlyout>
 							<CommandBarFlyout AlwaysExpanded="True" Opening="FilesMenu_Opening">
 								<CommandBarFlyout.PrimaryCommands>
 									<AppBarButton
@@ -3268,8 +3271,8 @@
 										KeyboardAcceleratorTextOverride="Ctrl+Shift+." />
 								</CommandBarFlyout.SecondaryCommands>
 							</CommandBarFlyout>
-						</ListView.ContextFlyout>
-						<ListView.ItemTemplate>
+						</local:TileListView.ContextFlyout>
+						<local:TileListView.ItemTemplate>
 							<DataTemplate x:DataType="models:FileSystemEntry">
 								<!-- 行の背景は選択中だけ透明を敷き、選択中の行では空欄部分の右クリックも項目メニューの当たり判定に含める。非選択の行は背景を持たず、空欄部分の右クリックは下敷きの一覧へ抜けて空欄用メニューになる。同じ境界はコードビハインドの押下の振り分けにも共有され、非選択の行のラベル外はマウス左の押下で空欄扱いになり矩形選択の起点になる。上下の Padding はコンテナの Margin(行間の隙間)と合わせて行ピッチを決める。列の間隔(12px)は日時・サイズの各セルの器の左 Padding で確保し、列見出し側と一致させる。名前以外の各列は表示・非表示を切り替えられるため Auto 幅とし、固定幅の器を畳むと間隔ごと消える。 -->
 								<Grid
@@ -3383,10 +3386,10 @@
 									</Border>
 								</Grid>
 							</DataTemplate>
-						</ListView.ItemTemplate>
-					</ListView>
+						</local:TileListView.ItemTemplate>
+					</local:TileListView>
 
-					<!-- 矩形選択とドラッグゴーストの重ね層。ファイル一覧と同じセルへ重ね、空欄からのドラッグ中は選択矩形を、項目のドラッグ開始時はゴーストの代理要素を描く。入力はすべて下の一覧に通すため当たり判定から外す。位置と大きさはいずれもコード側で与える。 -->
+					<!--矩形選択とドラッグゴーストの重ね層。ファイル一覧と同じセルへ重ね、空欄からのドラッグ中は選択矩形を、項目のドラッグ開始時はゴーストの代理要素を描く。入力はすべて下の一覧に通すため当たり判定から外す。位置と大きさはいずれもコード側で与える。 -->
 					<Canvas
 						x:Name="FilesOverlay"
 						Grid.Row="2"
