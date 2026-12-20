@@ -791,7 +791,7 @@
 					Entry="{x:Bind}"
 					Opacity="{x:Bind local:MainPage.CutOpacity(IsCut), Mode=OneWay}" />
 
-				<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。 -->
+				<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。タイルには相対パスを添える場所が無いため、サブフォルダーの検索で一致した項目では、現在地から見た親フォルダーの相対パスをツールチップで示す。 -->
 				<TextBlock
 					Grid.Row="1"
 					HorizontalAlignment="Center"
@@ -803,6 +803,7 @@
 					TextAlignment="Center"
 					TextTrimming="CharacterEllipsis"
 					TextWrapping="Wrap"
+					ToolTipService.ToolTip="{x:Bind local:MainPage.NullWhenEmpty(Location)}"
 					Visibility="{x:Bind local:MainPage.CollapsedWhenEditing(IsEditing), Mode=OneWay}" />
 
 				<!-- インラインの名前編集欄。IsEditing の間だけ現れ、生成直後にフォーカスと全選択を行う。 -->
@@ -2705,7 +2706,7 @@
 							</tkcontrols:Segmented>
 						</StackPanel>
 
-						<!-- ファイル名の絞り込み検索。入力に応じて一覧をヒットした項目だけへ絞り込み、ヒット箇所を名前上でハイライトする。検索アイコンとクリアボタンを備えた AutoSuggestBox を用いるが、候補は出さず絞り込み専用に使う。プログラムからの検索語の消去(フォルダー移動時など)を映すため Text は一方向に束縛し、利用者の入力は TextChanged で受けて ViewModel へ渡す。 -->
+						<!-- ファイル名の絞り込み検索。入力に応じて一覧をヒットした項目だけへ絞り込み、ヒット箇所を名前上でハイライトする。検索アイコンとクリアボタンを備えた AutoSuggestBox を用いるが、候補は出さず絞り込み専用に使う。プログラムからの検索語の消去(フォルダー移動時など)を映すため Text は一方向に束縛し、利用者の入力は TextChanged で受けて ViewModel へ渡す。Enter と検索アイコンの押下(QuerySubmitted)で、検索をサブフォルダーへ広げる。 -->
 						<AutoSuggestBox
 							x:Uid="FileSearchBox"
 							x:Name="FileSearchBox"
@@ -2713,6 +2714,7 @@
 							Width="240"
 							VerticalAlignment="Center"
 							QueryIcon="Find"
+							QuerySubmitted="FileSearchBox_QuerySubmitted"
 							Text="{x:Bind ViewModel.FileSearchQuery, Mode=OneWay}"
 							TextChanged="FileSearchBox_TextChanged" />
 					</Grid>
@@ -3103,6 +3105,16 @@
 							</Style>
 						</local:TileListView.ItemContainerStyle>
 
+						<!-- サブフォルダーの検索の案内。検索語で絞り込んでいる間だけ一覧の末尾に現れる。検索の前は押すと検索をサブフォルダーへ広げ、検索の最中と後は押せなくなって一致した項目の数を示す。文面は ViewModel が状態に応じて決める。 -->
+						<local:TileListView.Footer>
+							<HyperlinkButton
+								Margin="8,4,8,8"
+								Click="SubfolderSearch_Click"
+								Content="{x:Bind ViewModel.SubfolderSearchText, Mode=OneWay}"
+								IsEnabled="{x:Bind ViewModel.CanSearchSubfolders, Mode=OneWay}"
+								Visibility="{x:Bind local:MainPage.VisibleWhen(ViewModel.IsSubfolderSearchOffered), Mode=OneWay}" />
+						</local:TileListView.Footer>
+
 						<!-- 空欄を含むファイル一覧上での右クリックメニュー。貼り付けを上段のアイコンに据え、新規フォルダーの作成、現在地をターミナルや外部アプリで開く操作、現在地フォルダーのパスのコピー、並び替え、隠しファイルの表示切り替えを下段に並べる。列見出しの無いサムネイル表示でも、このメニューの並び替えで並び順を変えられる。ごみ箱では現在地に物を置いたり開いたりできないため、意味を持つ並び替えとごみ箱を空にする操作だけを残し、他は畳む。 -->
 						<local:TileListView.ContextFlyout>
 							<CommandBarFlyout AlwaysExpanded="True" Opening="FilesMenu_Opening">
@@ -3306,15 +3318,36 @@
 											Entry="{x:Bind}"
 											Opacity="{x:Bind local:MainPage.CutOpacity(IsCut), Mode=OneWay}" />
 
-										<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。 -->
-										<TextBlock
+										<!-- 通常の表示。名前編集中は入力欄に譲る。検索の絞り込み中は、名前のうち検索語に一致した箇所を SearchHighlight がアクセント色で塗り分ける。塗る素材の名前と検索語をそれぞれ束縛し、名前そのものは Text の束縛に任せる。サブフォルダーの検索で一致した項目では、名前の右に、現在地から見た親フォルダーの相対パスを添える。相対パスは長くなりがちなため幅を限り、収まらないときは末尾を省略して、全体はツールチップで補う。 -->
+										<Grid
 											Grid.Column="1"
 											VerticalAlignment="Center"
-											local:SearchHighlight.Query="{Binding Query, Source={StaticResource FileSearch}}"
-											local:SearchHighlight.SourceText="{x:Bind Name, Mode=OneWay}"
-											Text="{x:Bind Name, Mode=OneWay}"
-											TextTrimming="CharacterEllipsis"
-											Visibility="{x:Bind local:MainPage.CollapsedWhenEditing(IsEditing), Mode=OneWay}" />
+											Visibility="{x:Bind local:MainPage.CollapsedWhenEditing(IsEditing), Mode=OneWay}">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="*" />
+												<ColumnDefinition Width="Auto" />
+											</Grid.ColumnDefinitions>
+
+											<TextBlock
+												Grid.Column="0"
+												VerticalAlignment="Center"
+												local:SearchHighlight.Query="{Binding Query, Source={StaticResource FileSearch}}"
+												local:SearchHighlight.SourceText="{x:Bind Name, Mode=OneWay}"
+												Text="{x:Bind Name, Mode=OneWay}"
+												TextTrimming="CharacterEllipsis" />
+
+											<TextBlock
+												Grid.Column="1"
+												MaxWidth="320"
+												Margin="10,0,0,0"
+												VerticalAlignment="Center"
+												Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+												Style="{StaticResource CaptionTextBlockStyle}"
+												Text="{x:Bind Location}"
+												TextTrimming="CharacterEllipsis"
+												ToolTipService.ToolTip="{x:Bind Location}"
+												Visibility="{x:Bind local:MainPage.CollapsedWhenEmpty(Location)}" />
+										</Grid>
 
 										<!-- インラインの名前編集欄。IsEditing の間だけ現れ、生成直後にフォーカスと全選択を行う。 -->
 										<TextBox

@@ -30,6 +30,41 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	/// </summary>
 	private const int JumpSearchLimit = 10000;
 
+	/// <summary>
+	/// サブフォルダーの検索で一覧に表示する項目の数の上限。一致した項目がこの数に達したら検索を打ち切る。
+	/// </summary>
+	private const int SubfolderSearchLimit = 1000;
+
+	/// <summary>
+	/// サブフォルダーの検索で、一度に一覧へ加える項目の数の上限。
+	/// </summary>
+	private const int SubfolderSearchBatchSize = 100;
+
+	/// <summary>
+	/// サブフォルダーの検索で、一致した項目を一覧へ加えずに貯めておく時間の上限(ミリ秒)。
+	/// </summary>
+	private const int SubfolderSearchBatchMilliseconds = 100;
+
+	/// <summary>
+	/// サブフォルダーの検索を継続している間に検索語が変更されたとき、新しい検索語での検索を開始するまで待つ時間(ミリ秒)。入力の途中の検索語ごとにフォルダーを走査しないためのもの。
+	/// </summary>
+	private const int SubfolderSearchDelayMilliseconds = 300;
+
+	/// <summary>
+	/// サブフォルダーの検索で一致した項目。見付かった順に並ぶ。<see cref="VisibleEntries"/> を作成し直すときに、現在地の直下の項目の後ろへ加える。
+	/// </summary>
+	private readonly List<FileSystemEntry> subfolderHits = new();
+
+	/// <summary>
+	/// 実行中のサブフォルダーの検索を取り消すための取り消し元。検索していないときは null。
+	/// </summary>
+	private CancellationTokenSource? subfolderSearchCancellation;
+
+	/// <summary>
+	/// サブフォルダーの検索を継続しているかどうか。<see cref="SearchSubfoldersAsync"/> で true になり、検索語が空になると false へ戻る。true の間は、検索語が変更されるたびに新しい検索語でサブフォルダーを検索し直す。
+	/// </summary>
+	private bool subfolderSearchContinues;
+
 	private readonly FileSystemService fileSystem;
 	private readonly GitService gitService;
 	private readonly IFavoritesStore favoritesStore;
@@ -396,12 +431,65 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	/// </summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(FilesSource))]
+	[NotifyPropertyChangedFor(nameof(IsSubfolderSearchOffered))]
 	public partial bool IsFiltering { get; set; }
 
 	/// <summary>
-	/// 検索語にヒットした項目だけを、<see cref="Entries"/> の並び順のまま写したコレクション。絞り込み中にファイル一覧ビューが表示する。原本の <see cref="Entries"/> には手を入れず、ここへヒットした項目だけを移すことで、絞り込みを解けば原本の全項目へ戻れるようにする。
+	/// 検索語にヒットした項目だけを、<see cref="Entries"/> の並び順のまま写したコレクション。絞り込み中にファイル一覧ビューが表示する。原本の <see cref="Entries"/> には手を入れず、ここへヒットした項目だけを移すことで、絞り込みを解けば原本の全項目へ戻れるようにする。サブフォルダーの検索で一致した項目は、現在地の直下の項目の後ろへ、見付かった順に続く。
 	/// </summary>
 	public ObservableCollection<FileSystemEntryBase> VisibleEntries { get; } = new();
+
+	/// <summary>
+	/// サブフォルダーの検索の進み具合。検索語が空になると <see cref="SubfolderSearchState.Idle"/> へ戻る。現在地の移動も検索語を空にするため、同じく戻る。
+	/// </summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(SubfolderSearchText))]
+	[NotifyPropertyChangedFor(nameof(CanSearchSubfolders))]
+	public partial SubfolderSearchState SubfolderSearch { get; set; }
+
+	/// <summary>
+	/// サブフォルダーの検索で一致し、一覧に表示している項目の数。
+	/// </summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(SubfolderSearchText))]
+	public partial int SubfolderHitCount { get; set; }
+
+	/// <summary>
+	/// サブフォルダーの検索の案内を一覧の末尾に表示するかどうか。検索語で絞り込んでいる間だけ true になる。ごみ箱はサブフォルダーを持たないため、常に false になる。
+	/// </summary>
+	public bool IsSubfolderSearchOffered => IsFiltering && !IsRecycleBin;
+
+	/// <summary>
+	/// サブフォルダーの検索を開始できるかどうか。サブフォルダーをまだ検索していないときだけ true になる。
+	/// </summary>
+	public bool CanSearchSubfolders => SubfolderSearch == SubfolderSearchState.Idle;
+
+	/// <summary>
+	/// 一覧の末尾に表示する、サブフォルダーの検索の案内文。検索の前は検索の開始を促し、検索の最中と後は一致した項目の数を示す。
+	/// </summary>
+	public string SubfolderSearchText
+	{
+		get
+		{
+			switch (SubfolderSearch)
+			{
+				case SubfolderSearchState.Searching:
+					return CoreLoc.Format("SubfolderSearchRunning", SubfolderHitCount);
+
+				case SubfolderSearchState.Completed:
+					if (SubfolderHitCount == 0)
+						return CoreLoc.Get("SubfolderSearchNoMatch");
+					else
+						return CoreLoc.Format("SubfolderSearchCompleted", SubfolderHitCount);
+
+				case SubfolderSearchState.Truncated:
+					return CoreLoc.Format("SubfolderSearchTruncated", SubfolderHitCount);
+
+				default:
+					return CoreLoc.Get("SubfolderSearchOffer");
+			}
+		}
+	}
 
 	/// <summary>
 	/// ファイル一覧ビューが表示する項目の供給元。絞り込み中はヒットした項目だけの <see cref="VisibleEntries"/> を、そうでないときは全項目の <see cref="Entries"/> を返す。絞り込みの入り切りに応じて供給元を差し替えるため、<see cref="IsFiltering"/> の変化とともに変化を通知する。
@@ -455,6 +543,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	/// 現在地がごみ箱かどうか。ごみ箱は掲げる列も行える操作も通常のフォルダーとは異なるため、一覧の列見出し・行の見た目・右クリックメニューはこの値で出し分ける。ごみ箱では git 管理下の判定そのものを行わないため、常にファイル一覧ビューに固定される。
 	/// </summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsSubfolderSearchOffered))]
 	public partial bool IsRecycleBin { get; set; }
 
 	/// <summary>
@@ -1358,8 +1447,11 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		entry.TypeText = result.Entry.TypeText;
 
 		// 改名で名前が変わったため、並び順の中の位置も変わりうる。一旦外して正しい位置へ入れ直す。
-		Entries.Remove(entry);
-		Entries.Insert(SortedIndexOf(entry), entry);
+		// サブフォルダーの検索で一致した項目は Entries に含まれず、見付かった順に並べているため、位置を変更しない。
+		if (Entries.Remove(entry))
+		{
+			Entries.Insert(SortedIndexOf(entry), entry);
+		}
 
 		// お気に入りや履歴などパスを覚えている場所が古いパスを指したままにならないよう、改名後のパスへ揃える。
 		HandlePathRenamed(oldPath, result.Entry.FullPath);
@@ -1523,7 +1615,15 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 		foreach (var entry in entries)
 		{
 			Entries.Remove(entry);
+
+			// サブフォルダーの検索で一致した項目は現在地の監視の対象ではなく、読み直しでは一覧から取り除かれないため、ここで取り除く。
+			if (entry is FileSystemEntry hit && subfolderHits.Remove(hit))
+			{
+				VisibleEntries.Remove(hit);
+			}
 		}
+
+		SubfolderHitCount = subfolderHits.Count;
 	}
 
 
@@ -2037,7 +2137,160 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 	/// <param name="value">新しい検索語。</param>
 	partial void OnFileSearchQueryChanged(string value)
 	{
+		// サブフォルダーの検索の結果は、変更前の検索語に対するものなので破棄する。
+		ResetSubfolderSearch();
 		ApplyFilter();
+
+		if (string.IsNullOrEmpty(value))
+		{
+			subfolderSearchContinues = false;
+		}
+		else if (subfolderSearchContinues)
+		{
+			_ = RunSubfolderSearchAsync(SubfolderSearchDelayMilliseconds);
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// サブフォルダーの検索を取り消し、一致した項目を破棄して、検索を開始していない状態へ戻す。<see cref="VisibleEntries"/> は変更しないため、絞り込み中に呼び出した後は <see cref="ApplyFilter"/> で作成し直すこと。
+	/// </summary>
+	private void ResetSubfolderSearch()
+	{
+		subfolderSearchCancellation?.Cancel();
+		subfolderSearchCancellation = null;
+		subfolderHits.Clear();
+		SubfolderHitCount = 0;
+		SubfolderSearch = SubfolderSearchState.Idle;
+	}
+
+
+
+
+	/// <summary>
+	/// 検索の範囲を現在地のサブフォルダーへ広げ、現在の検索語で検索する。以降は検索語が空になるまで、検索語が変更されるたびにサブフォルダーも検索し直す。絞り込み中でないとき、現在地がごみ箱のとき、既にサブフォルダーを検索しているときは何もしない。
+	/// </summary>
+	public async Task SearchSubfoldersAsync()
+	{
+		if (!IsSubfolderSearchOffered || !CanSearchSubfolders)
+		{
+			return;
+		}
+
+		subfolderSearchContinues = true;
+		await RunSubfolderSearchAsync(0);
+	}
+
+
+
+
+	/// <summary>
+	/// 現在の検索語で、現在地のサブフォルダーの中を検索し、一致した項目を一覧の末尾へ加えていく。列挙はバックグラウンドスレッドで行い、一致した項目をまとまりごとに一覧へ加える。一致した項目の数が <see cref="SubfolderSearchLimit"/> に達したら検索を打ち切る。絞り込み中でないとき、現在地がごみ箱のときは何もしない。<see cref="ResetSubfolderSearch"/> で取り消されたときは、その時点で終える。
+	/// </summary>
+	/// <param name="delayMilliseconds">フォルダーの走査を開始するまで待つ時間(ミリ秒)。待っている間も、状態は検索中になる。</param>
+	private async Task RunSubfolderSearchAsync(int delayMilliseconds)
+	{
+		if (!IsSubfolderSearchOffered || string.IsNullOrEmpty(CurrentPath))
+		{
+			return;
+		}
+
+		var cancellation = new CancellationTokenSource();
+		subfolderSearchCancellation = cancellation;
+		var token = cancellation.Token;
+		SubfolderSearch = SubfolderSearchState.Searching;
+
+		var root = CurrentPath;
+		var query = FileSearchQuery;
+
+		if (delayMilliseconds > 0)
+		{
+			try
+			{
+				await Task.Delay(delayMilliseconds, token);
+			}
+			catch (OperationCanceledException)
+			{
+				return;
+			}
+		}
+
+		// 列挙子はバックグラウンドスレッドで進めるが、進めるのは常に 1 つのスレッドからで、次に進めるのは前の結果を受け取った後に限る。await の継続は UI スレッドへ戻るため、一覧の更新は UI スレッド上で行われる。
+		using var matches = fileSystem.EnumerateSubfolderMatches(root, query, token).GetEnumerator();
+		while (true)
+		{
+			var room = SubfolderSearchLimit - subfolderHits.Count;
+			if (room <= 0)
+			{
+				// 上限に達した。一致する項目がまだ残っているかを確認し、残っているときだけ打ち切りとして示す。
+				var hasMore = await Task.Run(matches.MoveNext);
+				if (token.IsCancellationRequested)
+				{
+					return;
+				}
+
+				SubfolderSearch = hasMore ? SubfolderSearchState.Truncated : SubfolderSearchState.Completed;
+				return;
+			}
+
+			var (batch, exhausted) = await Task.Run(() => TakeSubfolderMatches(matches, Math.Min(room, SubfolderSearchBatchSize)));
+			if (token.IsCancellationRequested)
+			{
+				return;
+			}
+
+			foreach (var entry in batch)
+			{
+				subfolderHits.Add(entry);
+				VisibleEntries.Add(entry);
+			}
+
+			SubfolderHitCount = subfolderHits.Count;
+
+			if (exhausted)
+			{
+				SubfolderSearch = SubfolderSearchState.Completed;
+				return;
+			}
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// サブフォルダーの検索の列挙子から、一致した項目をまとまりとして取り出す。項目の数が上限に達するか、最初の項目を取り出してから <see cref="SubfolderSearchBatchMilliseconds"/> が経過したら、そこまでを返す。
+	/// </summary>
+	/// <param name="matches">一致した項目の列挙子。</param>
+	/// <param name="maxCount">取り出す項目の数の上限。</param>
+	/// <returns>取り出した項目と、列挙が終わりに達したかどうか。</returns>
+	private static (List<FileSystemEntry> Batch, bool Exhausted) TakeSubfolderMatches(IEnumerator<FileSystemEntry> matches, int maxCount)
+	{
+		var batch = new List<FileSystemEntry>();
+		long startedAt = 0;
+		while (batch.Count < maxCount)
+		{
+			if (!matches.MoveNext())
+			{
+				return (batch, true);
+			}
+
+			if (batch.Count == 0)
+			{
+				startedAt = Environment.TickCount64;
+			}
+
+			batch.Add(matches.Current);
+
+			if (Environment.TickCount64 - startedAt >= SubfolderSearchBatchMilliseconds)
+			{
+				break;
+			}
+		}
+
+		return (batch, false);
 	}
 
 
@@ -2064,7 +2317,7 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 
 	/// <summary>
-	/// <see cref="VisibleEntries"/> を、原本の <see cref="Entries"/> のうち検索語にヒットする項目だけで作り直す。原本の並び順をそのまま辿るため、絞り込んでも表示順は現在の並び基準を保つ。
+	/// <see cref="VisibleEntries"/> を、原本の <see cref="Entries"/> のうち検索語にヒットする項目だけで作り直す。原本の並び順をそのまま辿るため、絞り込んでも表示順は現在の並び基準を保つ。サブフォルダーの検索で一致した項目があれば、その後ろへ加える。
 	/// </summary>
 	/// <param name="query">絞り込みに用いる検索語。空でないことを前提とする。</param>
 	private void RebuildVisibleEntries(string query)
@@ -2076,6 +2329,11 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 			{
 				VisibleEntries.Add(entry);
 			}
+		}
+
+		foreach (var entry in subfolderHits)
+		{
+			VisibleEntries.Add(entry);
 		}
 	}
 
@@ -4896,6 +5154,17 @@ public partial class ShellViewModel : ObservableObject, IDisposable
 
 		// ノードの実体を組み替えても現在地への追従を保てるよう、選択のノード列を張り直す。現在地が隠しフォルダーを経由していて表示を切った場合は、たどれずに追従が外れる。
 		SyncTreeSelection(CurrentPath);
+
+		// サブフォルダーの検索の結果は、切り替える前の設定で列挙したものなので破棄する。サブフォルダーの検索を継続しているときは、新しい設定で検索し直す。
+		ResetSubfolderSearch();
+		if (IsFiltering)
+		{
+			ApplyFilter();
+			if (subfolderSearchContinues)
+			{
+				_ = RunSubfolderSearchAsync(0);
+			}
+		}
 
 		// ファイル一覧は現在地を読み直して隠しファイルの表示を反映する。
 		_ = RefreshAsync();

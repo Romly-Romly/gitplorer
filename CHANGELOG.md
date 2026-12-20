@@ -2,6 +2,13 @@
 
 > 🌐 **[日本語 →](CHANGELOG.ja.md)**
 
+## 0.10.0 — 2026/12/20
+
+### Added
+
+- Drives in the folder tree now show their volume labels.
+- The file list search can now search subfolders. Press Enter while searching, or choose "Search subfolders too", to include everything below the current folder.
+
 ## 0.9.1 — 2026/12/07
 
 ### Changed

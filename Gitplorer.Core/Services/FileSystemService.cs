@@ -47,7 +47,7 @@ public sealed class FileSystemService
 					continue;
 				}
 
-				roots.Add(new DirectoryEntry(drive.Name, drive.RootDirectory.FullName));
+				roots.Add(new DirectoryEntry(FormatDriveName(drive.Name, drive.VolumeLabel), drive.RootDirectory.FullName));
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 			{
@@ -55,6 +55,30 @@ public sealed class FileSystemService
 		}
 
 		return roots;
+	}
+
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	/// ツリーに表示するドライブの名前を、ドライブレターを先頭に置いた "C: [ラベル]" の書式で返す。ドライブレターを先頭に置くのは、ボリュームラベルの有無や長さに関わらずドライブレターの位置を揃えるため。
+	/// </summary>
+	/// <param name="driveName">"C:\" のような、区切り記号付きのドライブの名前。</param>
+	/// <param name="volumeLabel">ボリュームラベル。ラベルの無いドライブでは空文字列。</param>
+	/// <returns>ドライブの表示名。ボリュームラベルが空の場合は "C:" のようにドライブレターのみ。</returns>
+	private static string FormatDriveName(string driveName, string volumeLabel)
+	{
+		var letter = driveName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+		if (string.IsNullOrEmpty(volumeLabel))
+			return letter;
+		else
+			return $"{letter} [{volumeLabel}]";
 	}
 
 
@@ -165,9 +189,102 @@ public sealed class FileSystemService
 
 
 	/// <summary>
+	/// 指定フォルダーのサブフォルダーの中から、名前が検索語に一致する項目を、浅い階層から順に 1 件ずつ返す。指定フォルダーの直下の項目は対象にしない。システム属性の要素と、アクセスできない要素は除外する。隠し属性の要素は <see cref="IncludeHidden"/> が false のときだけ除外し、除外したフォルダーの中へは進まない。シンボリックリンクとジャンクションは項目として返すが、循環を避けるため、その中へは進まない。列挙は遅延して行い、取り消されると途中で列挙を終える。
+	/// </summary>
+	/// <param name="root">検索の起点のフォルダーのフルパス。</param>
+	/// <param name="query">検索語。一致の判定は <see cref="FileNameFilter.Matches"/> に従う。</param>
+	/// <param name="cancellationToken">列挙を取り消すためのトークン。</param>
+	/// <returns>一致した項目。<see cref="FileSystemEntry.Location"/> には、起点から見た親フォルダーの相対パスが入る。</returns>
+	public IEnumerable<FileSystemEntry> EnumerateSubfolderMatches(string root, string query, CancellationToken cancellationToken)
+	{
+		var pending = new Queue<string>();
+		pending.Enqueue(root);
+		var matches = new List<FileSystemEntry>();
+		var isRoot = true;
+
+		while (pending.Count > 0)
+		{
+			var folder = pending.Dequeue();
+			matches.Clear();
+
+			// yield は catch を持つ try の中に記述できないため、フォルダー 1 つ分の一致を集めてから、try の外で返す。
+			try
+			{
+				var location = isRoot ? string.Empty : Path.GetRelativePath(root, folder);
+				foreach (var info in new DirectoryInfo(folder).EnumerateFileSystemInfos())
+				{
+					if (cancellationToken.IsCancellationRequested)
+					{
+						break;
+					}
+
+					try
+					{
+						if (IsExcluded(info.Attributes))
+						{
+							continue;
+						}
+
+						var isDirectory = (info.Attributes & FileAttributes.Directory) != 0;
+						if (isDirectory && !IsLink(info))
+						{
+							pending.Enqueue(info.FullName);
+						}
+
+						if (isRoot || !FileNameFilter.Matches(info.Name, query))
+						{
+							continue;
+						}
+
+						var size = isDirectory ? 0L : ((FileInfo)info).Length;
+						matches.Add(new FileSystemEntry(info.Name, info.FullName, isDirectory, info.LastWriteTime, info.CreationTime, info.LastAccessTime, size, typeNameProvider.GetTypeName(info.FullName, isDirectory), (info.Attributes & FileAttributes.Hidden) != 0) { Location = location });
+					}
+					catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+					{
+					}
+				}
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+			}
+
+			isRoot = false;
+
+			if (cancellationToken.IsCancellationRequested)
+			{
+				yield break;
+			}
+
+			foreach (var match in matches)
+			{
+				yield return match;
+			}
+		}
+	}
+
+
+
+
+	/// <summary>
+	/// 項目がシンボリックリンクまたはジャンクションかどうかを判定する。再解析ポイントの属性はクラウドストレージのプレースホルダーにも付くため、属性だけでは判定せず、リンク先を持つかどうかで判定する。
+	/// </summary>
+	/// <param name="info">判定対象の項目。</param>
+	/// <returns>シンボリックリンクまたはジャンクションなら true。</returns>
+	private static bool IsLink(FileSystemInfo info)
+	{
+		if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
+			return false;
+		else
+			return info.LinkTarget is not null;
+	}
+
+
+
+
+	/// <summary>
 	/// 指定フォルダーの直下に新しいフォルダーを作成する。名前は「新しいフォルダー」を基点に、既存の項目と衝突しないよう連番を付けて一意にする。
 	/// </summary>
-	/// <param name="parentPath">新しいフォルダーを作る親フォルダーのフルパス。</param>
+	/// <param name="parentPath">新しいフォルダーを作成する親フォルダーのフルパス。</param>
 	/// <returns>作成したフォルダーを表す <see cref="FileSystemEntry"/>。作成に失敗した場合は null。</returns>
 	public FileSystemEntry? CreateDirectory(string parentPath)
 	{
@@ -210,7 +327,7 @@ public sealed class FileSystemService
 
 			var target = Path.Combine(parent, newName);
 
-			// Windows のファイルシステムは名前の大文字小文字を保存しつつ、検索では区別しない。そのため大文字小文字だけを変える改名では、改名先の存在確認が改名対象それ自身に一致してしまう。これは衝突ではなく正当な改名なので、存在確認を通さず移動へ進める。
+			// Windows のファイルシステムは名前の大文字小文字を保存しつつ、検索では区別しない。そのため大文字小文字だけを変更する改名では、改名先の存在確認が改名対象それ自身に一致してしまう。これは衝突ではなく正当な改名なので、存在確認を通さず移動へ進める。
 			var isCaseOnlyChange = string.Equals(Path.GetFileName(fullPath), newName, StringComparison.OrdinalIgnoreCase);
 			if (!isCaseOnlyChange && Path.Exists(target))
 			{
@@ -260,7 +377,7 @@ public sealed class FileSystemService
 
 
 	/// <summary>
-	/// 指定フォルダーの直下で、基点となる名前を出発点に既存の項目と衝突しない一意な名前を作る。基点そのものが空いていればそのまま返し、埋まっていれば「基点 (2)」「基点 (3)」のように連番を付けて空きを探す。
+	/// 指定フォルダーの直下で、基点となる名前を出発点に既存の項目と衝突しない一意な名前を作成する。基点そのものが空いていればそのまま返し、埋まっていれば「基点 (2)」「基点 (3)」のように連番を付けて空きを探す。
 	/// </summary>
 	/// <param name="parentPath">名前の一意性を判定する親フォルダーのフルパス。</param>
 	/// <param name="baseName">出発点となる名前。</param>

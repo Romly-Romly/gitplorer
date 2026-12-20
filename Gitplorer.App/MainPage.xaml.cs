@@ -920,6 +920,35 @@ public sealed partial class MainPage : Page
 
 
 	/// <summary>
+	/// 文字列が空のときに要素を畳むための可視性を返す。表示する文字列を持たない要素が余白だけを占めないようにするために用いる。
+	/// </summary>
+	/// <param name="text">判定する文字列。</param>
+	/// <returns>null または空文字列なら <see cref="Visibility.Collapsed"/>、そうでなければ <see cref="Visibility.Visible"/>。</returns>
+	public static Visibility CollapsedWhenEmpty(string text)
+	{
+		return string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+	}
+
+
+
+
+	/// <summary>
+	/// 文字列が空のときに null を返す。ツールチップは中身が空文字列でも空の枠を表示するため、表示する文字列が無いときにツールチップそのものを無くすために用いる。
+	/// </summary>
+	/// <param name="text">判定する文字列。</param>
+	/// <returns>null または空文字列なら null、そうでなければ渡された文字列。</returns>
+	public static object? NullWhenEmpty(string text)
+	{
+		if (string.IsNullOrEmpty(text))
+			return null;
+		else
+			return text;
+	}
+
+
+
+
+	/// <summary>
 	/// クライアント領域に表示するビューを、指定のビューへ合わせる。コミットログとファイル一覧の表示を切り替え、分割表示では両方を上下に並べて境界を出す。コミットログ用のツールバーボタンとタブの選択状態も追随させる。
 	/// </summary>
 	/// <param name="view">表示するビュー。</param>
@@ -2111,6 +2140,28 @@ public sealed partial class MainPage : Page
 		{
 			ViewModel.FileSearchQuery = sender.Text;
 		}
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル名検索ボックスで Enter または検索アイコンが押されたとき、現在の検索語での検索を現在地のサブフォルダーへ広げる。
+	/// </summary>
+	private async void FileSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+	{
+		await ViewModel.SearchSubfoldersAsync();
+	}
+
+
+
+
+	/// <summary>
+	/// ファイル一覧の末尾の案内が押されたとき、現在の検索語での検索を現在地のサブフォルダーへ広げる。
+	/// </summary>
+	private async void SubfolderSearch_Click(object sender, RoutedEventArgs e)
+	{
+		await ViewModel.SearchSubfoldersAsync();
 	}
 
 
@@ -5392,12 +5443,13 @@ public sealed partial class MainPage : Page
 		ResetItemDragTracking();
 
 		var node = e.OriginalSource as DependencyObject;
-		while (node is not null and not SelectorItem and not ScrollBar)
+		while (node is not null and not SelectorItem and not ScrollBar and not ButtonBase)
 		{
 			node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
 		}
 
-		if (node is ScrollBar)
+		// 一覧の末尾の案内のボタン上の押下は、ボタンのクリックに委ねるため素通しする。ここでポインタを捕まえると、ボタンがクリックを受け取れない。
+		if (node is ScrollBar or ButtonBase)
 		{
 			return;
 		}

@@ -100,6 +100,21 @@
 	<data name="NewFolderName" xml:space="preserve">
 		<value>新しいフォルダー</value>
 	</data>
+	<data name="SubfolderSearchOffer" xml:space="preserve">
+		<value>サブフォルダーも検索 (Enter)</value>
+	</data>
+	<data name="SubfolderSearchRunning" xml:space="preserve">
+		<value>サブフォルダーを検索しています… {0}個</value>
+	</data>
+	<data name="SubfolderSearchCompleted" xml:space="preserve">
+		<value>サブフォルダー内: {0}個の項目</value>
+	</data>
+	<data name="SubfolderSearchNoMatch" xml:space="preserve">
+		<value>サブフォルダーに一致する項目はありません</value>
+	</data>
+	<data name="SubfolderSearchTruncated" xml:space="preserve">
+		<value>サブフォルダー内: 先頭の{0}個の項目 (数が多いため検索を打ち切りました)</value>
+	</data>
 	<data name="StatusRestoreCancelled" xml:space="preserve">
 		<value>「{0}」は元に戻されませんでした。</value>
 	</data>

@@ -17,6 +17,11 @@ public partial class FileSystemEntry : FileSystemEntryBase
 	public bool IsHidden { get; }
 
 	/// <summary>
+	/// サブフォルダーの検索で一致した項目の、検索の起点のフォルダーから見た親フォルダーの相対パス。一覧では名前に添えて表示し、同名の項目を区別できるようにする。フォルダー直下の項目として列挙されたものでは空文字列。
+	/// </summary>
+	public string Location { get; init; } = string.Empty;
+
+	/// <summary>
 	/// 最終更新日時(ローカル時刻)。読み直しで内容が変われば差し替わる。
 	/// </summary>
 	[ObservableProperty]
